@@ -34,7 +34,11 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   // Same response for "doesn't exist" and "not allowed", so project IDs can't be probed.
   if (!project || !canViewProject(user, project)) notFound();
 
-  const [allTasks, users] = await Promise.all([store.getTasksByIds(project.taskIds), store.listUsers()]);
+  const [allTasks, users, { config: workflow }] = await Promise.all([
+    store.getTasksByIds(project.taskIds),
+    store.listUsers(),
+    loadWorkflowSettings(store),
+  ]);
   const userNames = new Map(users.map((u) => [u.id, u.name]));
   // Blocked/waiting status needs every task; only tasks this user may see are listed.
   const byId = new Map(allTasks.map((t) => [t.id, t]));
@@ -44,7 +48,6 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const now = today();
   const progress = projectProgress(tasks, now);
   // The program's own order (editable), grouped by phase.
-  const { config: workflow } = await loadWorkflowSettings(getStore());
   const phaseOrder = workflow.phases.map((p) => p.name);
   const sorted = sortForDisplay(tasks, phaseOrder);
   const phases = phasesOf(sorted, phaseOrder);

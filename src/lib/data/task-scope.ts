@@ -35,6 +35,9 @@ export function isActiveProject(p: Pick<Project, "status">): boolean {
 }
 
 export async function loadTasksInScope(store: DataStore, user: User, scope: Scope): Promise<ScopedTasks> {
+  // The user list doesn't depend on anything else, so fetch it alongside.
+  const usersPromise = store.listUsers();
+  usersPromise.catch(() => {}); // awaited below; avoid an unhandled rejection if an earlier step throws
   const projects = (await store.listProjects()).filter((p) => canViewProject(user, p) && isActiveProject(p));
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const taskIds = scope === "all" ? projects.flatMap((p) => p.taskIds) : user.assignedTaskIds;
@@ -46,7 +49,7 @@ export async function loadTasksInScope(store: DataStore, user: User, scope: Scop
   const inScope = new Set(tasks.map((t) => t.id));
   const [prereqs, users] = await Promise.all([
     store.getTasksByIds([...new Set(tasks.flatMap((t) => t.dependsOnTaskIds))].filter((id) => !inScope.has(id))),
-    store.listUsers(),
+    usersPromise,
   ]);
   const byId = new Map([...tasks, ...prereqs].map((t) => [t.id, t]));
   const userName = new Map(users.map((u) => [u.id, u.name]));

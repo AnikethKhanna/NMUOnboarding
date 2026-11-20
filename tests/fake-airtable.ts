@@ -15,7 +15,8 @@ export interface InverseLink {
 
 export class FakeAirtable {
   tables = new Map<string, Map<string, AirtableRecord>>();
-  requests: { method: string; table: string; count?: number }[] = [];
+  /** Reads are logged as "GET" (including POST /listRecords, marked listRecords: true). */
+  requests: { method: string; table: string; count?: number; listRecords?: boolean }[] = [];
   private seq = 1;
 
   constructor(private readonly inverseLinks: InverseLink[] = []) {}
@@ -44,6 +45,15 @@ export class FakeAirtable {
     if (!(init?.headers as Record<string, string>)?.Authorization?.startsWith("Bearer "))
       return json({ error: { type: "AUTHENTICATION_REQUIRED" } }, 401);
 
+    if (method === "POST" && id === "listRecords") {
+      // List records with the options in the body (used for long formulas).
+      this.requests.push({ method: "GET", table, listRecords: true });
+      let records = this.all(table);
+      if (body?.filterByFormula) records = records.filter((r) => evalFormula(body.filterByFormula, r));
+      if (body?.maxRecords) records = records.slice(0, body.maxRecords);
+      if ((body?.pageSize ?? 100) > 100) return json({ error: { type: "INVALID_REQUEST", message: "pageSize" } }, 422);
+      return json({ records });
+    }
     if (method === "GET" && id) {
       this.requests.push({ method, table });
       const rec = this.table(table).get(id);

@@ -43,6 +43,7 @@ export interface AirtableClientOptions {
 }
 
 const MAX_BATCH = 10; // Airtable allows at most 10 records per create/update request
+const FIND_MANY_CHUNK = 100; // = Airtable's max page size, so each chunk is one request
 
 export class AirtableClient {
   private readonly token: string;
@@ -64,7 +65,13 @@ export class AirtableClient {
   /** Fetch all records matching the options (follows pagination). */
   async list(
     table: string,
-    opts: { filterByFormula?: string; sort?: { field: string; direction?: "asc" | "desc" }[]; maxRecords?: number } = {},
+    opts: {
+      filterByFormula?: string;
+      sort?: { field: string; direction?: "asc" | "desc" }[];
+      maxRecords?: number;
+      /** Only return these fields (smaller responses). */
+      fields?: string[];
+    } = {},
   ): Promise<AirtableRecord[]> {
     const records: AirtableRecord[] = [];
     let offset: string | undefined;
@@ -72,6 +79,7 @@ export class AirtableClient {
       const params = new URLSearchParams();
       if (opts.filterByFormula) params.set("filterByFormula", opts.filterByFormula);
       if (opts.maxRecords) params.set("maxRecords", String(opts.maxRecords));
+      opts.fields?.forEach((f) => params.append("fields[]", f));
       opts.sort?.forEach((s, i) => {
         params.set(`sort[${i}][field]`, s.field);
         params.set(`sort[${i}][direction]`, s.direction ?? "asc");
@@ -88,15 +96,39 @@ export class AirtableClient {
     return records;
   }
 
-  /** Fetch specific records by ID (in chunks, to keep URLs short). Missing IDs are skipped. */
+  /**
+   * Fetch specific records by ID. Missing IDs are skipped.
+   *
+   * Uses POST /listRecords (formula in the body, so no URL-length limit) with
+   * one full page (100 IDs) per request, and sends the chunks concurrently:
+   * the throttle still spaces them out, but their network time overlaps
+   * instead of adding up. A 140-task program is 2 requests instead of 4
+   * back-to-back ones.
+   */
   async findMany(table: string, ids: string[]): Promise<AirtableRecord[]> {
     const unique = [...new Set(ids)].filter((id) => /^rec[A-Za-z0-9]+$/.test(id));
-    const results: AirtableRecord[] = [];
-    for (const chunk of chunks(unique, 40)) {
-      const formula = `OR(${chunk.map((id) => `RECORD_ID()='${id}'`).join(",")})`;
-      results.push(...(await this.list(table, { filterByFormula: formula })));
-    }
-    return results;
+    const pages = await Promise.all(
+      chunks(unique, FIND_MANY_CHUNK).map((chunk) =>
+        this.listByPost(table, `OR(${chunk.map((id) => `RECORD_ID()='${id}'`).join(",")})`),
+      ),
+    );
+    return pages.flat();
+  }
+
+  /** Like list(), but sends the options in a POST body (for long formulas). */
+  private async listByPost(table: string, filterByFormula: string): Promise<AirtableRecord[]> {
+    const records: AirtableRecord[] = [];
+    let offset: string | undefined;
+    do {
+      const page = await this.request<{ records: AirtableRecord[]; offset?: string }>(
+        "POST",
+        `/${encodeURIComponent(table)}/listRecords`,
+        { filterByFormula, pageSize: 100, ...(offset ? { offset } : {}) },
+      );
+      records.push(...page.records);
+      offset = page.offset;
+    } while (offset);
+    return records;
   }
 
   async get(table: string, id: string): Promise<AirtableRecord | null> {

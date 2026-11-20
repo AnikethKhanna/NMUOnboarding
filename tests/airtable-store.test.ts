@@ -170,3 +170,77 @@ describe("AirtableClient", () => {
     expect(String(err)).toContain("403");
   });
 });
+
+describe("AirtableStore load-time behaviour", () => {
+  it("fetches records by ID with one POST /listRecords per 100 IDs", async () => {
+    const big = (await store.getTemplate(ids.big))!; // 141 steps
+    expect(big.steps).toHaveLength(141);
+    const stepReads = fake.requests.filter((r) => r.table === S.steps.table);
+    expect(stepReads).toHaveLength(2);
+    expect(stepReads.every((r) => r.listRecords)).toBe(true);
+  });
+
+  it("reuses the user list and site/template names instead of re-reading them", async () => {
+    const project = await createSmallProject();
+    fake.requests = [];
+    await Promise.all([store.listUsers(), store.listUsers()]);
+    await store.listUsers();
+    await store.getProject(project.id);
+    await store.listProjects();
+    const tables = fake.requests.map((r) => r.table);
+    expect(tables.filter((t) => t === S.users.table)).toHaveLength(1);
+    expect(tables.filter((t) => t === S.sites.table)).toHaveLength(0); // already loaded by createProjectWithTasks
+    expect(tables.filter((t) => t === S.templates.table)).toHaveLength(0);
+  });
+
+  it("returns a copy of the cached user list", async () => {
+    (await store.listUsers())[0].name = "Changed";
+    expect((await store.listUsers())[0].name).not.toBe("Changed");
+  });
+
+  it("re-reads names when a project links a site that isn't cached yet", async () => {
+    const project = await createSmallProject();
+    const newSite = fake.seed(S.sites.table, { [S.sites.fields.name]: "New Lake" });
+    fake.get(S.projects.table, project.id)!.fields[S.projects.fields.site] = [newSite];
+    expect((await store.getProject(project.id))!.siteName).toBe("New Lake");
+  });
+
+  it("loads templates' steps by ID and reuses them until a template is created", async () => {
+    fake.requests = [];
+    const first = await store.listTemplates({ activeOnly: true });
+    expect(first.find((t) => t.id === ids.big)!.steps).toHaveLength(141);
+    expect(fake.requests.filter((r) => r.table === S.steps.table).every((r) => r.listRecords)).toBe(true);
+    await store.listTemplates({ activeOnly: true });
+    await store.listSites();
+    await store.listSites();
+    expect(fake.requests.filter((r) => r.table === S.templates.table)).toHaveLength(1);
+    expect(fake.requests.filter((r) => r.table === S.sites.table)).toHaveLength(1);
+
+    const big = first.find((t) => t.id === ids.big)!;
+    await store.createTemplate(
+      { name: "Copy", programType: "", description: "" },
+      big.steps.slice(0, 2).map((st) => ({ ...st, key: st.id, dependsOnKeys: [] })),
+    );
+    expect((await store.listTemplates({ activeOnly: true })).map((t) => t.name)).toContain("Copy");
+  });
+
+  it("can turn the lookup cache off", async () => {
+    const uncached = new AirtableStore(
+      new AirtableClient({ token: "t", baseId: "appTEST", fetch: fake.fetch, minIntervalMs: 0, retryDelaysMs: [] }),
+      { lookupTtlMs: 0 },
+    );
+    fake.requests = [];
+    await uncached.listUsers();
+    await uncached.listUsers();
+    expect(fake.requests.filter((r) => r.table === S.users.table)).toHaveLength(2);
+  });
+});
+
+async function createSmallProject() {
+  const template = (await store.getTemplate(ids.template))!;
+  const { drafts } = generateTaskDrafts({ steps: template.steps, startDate: "2027-06-14", endDate: "2027-06-18" });
+  return store.createProjectWithTasks(
+    { name: "Cache test", siteId: ids.site, templateId: ids.template, startDate: "2027-06-14", endDate: "2027-06-18", teamUserIds: [], createdByUserId: ids.admin },
+    drafts,
+  );
+}

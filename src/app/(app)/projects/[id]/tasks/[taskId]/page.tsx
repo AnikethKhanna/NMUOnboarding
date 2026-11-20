@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth/current-user";
 import { can, canViewProject, canViewTask } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
 import { formatDisplayDate } from "@/lib/domain/dates";
-import { taskFormProps } from "../form-data";
+import { loadTaskFormContext, taskFormProps } from "../form-data";
 import { TaskForm } from "../task-form";
 
 export const metadata: Metadata = { title: "Task" };
@@ -17,6 +17,11 @@ export default async function TaskPage({ params }: PageProps<"/projects/[id]/tas
   const store = getStore();
   const project = await store.getProject(id);
   if (!project || !canViewProject(user, project)) notFound();
+  // Start loading what the form (or the read-only view) needs alongside the tasks.
+  const editable = can(user, "program.editTasks");
+  const formContext = editable ? loadTaskFormContext() : null;
+  const usersPromise = editable ? null : store.listUsers();
+  usersPromise?.catch(() => {}); // awaited below; avoid an unhandled rejection if notFound() runs first
   const tasks = await store.getTasksByIds(project.taskIds);
   const task = tasks.find((t) => t.id === taskId);
   if (!task || !canViewTask(user, project, task)) notFound();
@@ -29,18 +34,18 @@ export default async function TaskPage({ params }: PageProps<"/projects/[id]/tas
     </nav>
   );
 
-  if (can(user, "program.editTasks")) {
+  if (formContext) {
     return (
       <>
         {back}
         <PageHeader title="Edit task" description={project.name} actions={<TaskStatusBadge status={task.status} />} />
-        <TaskForm {...await taskFormProps(project, tasks, task)} />
+        <TaskForm {...await taskFormProps(project, tasks, task, formContext)} />
       </>
     );
   }
 
   // Read-only view for people who can see but not edit the task
-  const users = await store.listUsers();
+  const users = await usersPromise!;
   const name = (uid: string) => users.find((u) => u.id === uid)?.name ?? "Unknown";
   const prereqs = tasks.filter((t) => task.dependsOnTaskIds.includes(t.id));
   return (

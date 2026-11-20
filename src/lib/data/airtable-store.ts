@@ -30,11 +30,54 @@ import {
 } from "@/lib/domain/types";
 import { StorageNotReadyError, type DataStore } from "./store";
 
+/**
+ * How long rarely-changing lookups (the user list, site and template names)
+ * are reused before being re-read from Airtable. Matches the signed-in user
+ * cache in current-user.ts. Tasks and projects are never cached.
+ */
+const LOOKUP_TTL_MS = 60_000;
+
 /** Airtable-backed implementation of DataStore. Field names come from schema.ts. */
 export class AirtableStore implements DataStore {
   readonly kind = "airtable" as const;
+  private readonly lookups = new Map<string, { value: Promise<unknown>; at: number }>();
+  private readonly lookupTtlMs: number;
 
-  constructor(private readonly at: AirtableClient) {}
+  constructor(
+    private readonly at: AirtableClient,
+    opts: { lookupTtlMs?: number } = {},
+  ) {
+    this.lookupTtlMs = opts.lookupTtlMs ?? LOOKUP_TTL_MS;
+  }
+
+  /**
+   * Reuse a lookup for lookupTtlMs. The promise itself is stored, so callers
+   * rendering at the same time (layout + page) share a single request.
+   * Failures are not kept.
+   */
+  private lookup<T>(key: string, load: () => Promise<T>): Promise<T> {
+    if (this.lookupTtlMs <= 0) return load();
+    const hit = this.lookups.get(key);
+    if (hit && Date.now() - hit.at < this.lookupTtlMs) return hit.value as Promise<T>;
+    const value = load();
+    this.lookups.set(key, { value, at: Date.now() });
+    value.catch(() => {
+      if (this.lookups.get(key)?.value === value) this.lookups.delete(key);
+    });
+    return value;
+  }
+
+  /** Record ID → name for a table; re-read if an ID we need isn't in it yet (e.g. a site added in Airtable). */
+  private async names(table: string, field: string, neededIds: (string | null)[]): Promise<Map<string, string>> {
+    const load = async () => nameMap(await this.at.list(table, { fields: [field] }), field);
+    const key = `names:${table}`;
+    let map = await this.lookup(key, load);
+    if (neededIds.some((id) => id && !map.has(id))) {
+      this.lookups.delete(key);
+      map = await this.lookup(key, load);
+    }
+    return map;
+  }
 
   private async workflowRecord() {
     try {
@@ -79,27 +122,43 @@ export class AirtableStore implements DataStore {
   }
 
   async listUsers(): Promise<User[]> {
-    const records = await this.at.list(S.users.table, { sort: [{ field: S.users.fields.name }] });
-    return records.map(toUser);
+    const users = await this.lookup("users", async () =>
+      (await this.at.list(S.users.table, { sort: [{ field: S.users.fields.name }] })).map(toUser),
+    );
+    return structuredClone(users); // callers get their own copy of the shared list
   }
 
   // ---------- Sites & templates ----------
 
   async listSites(): Promise<Site[]> {
-    const records = await this.at.list(S.sites.table, { sort: [{ field: S.sites.fields.name }] });
-    return records.map(toSite);
+    const sites = await this.lookup("sites", async () =>
+      (await this.at.list(S.sites.table, { sort: [{ field: S.sites.fields.name }] })).map(toSite),
+    );
+    return structuredClone(sites);
   }
 
+  /**
+   * Cached like the user list. Creating a project re-reads its template with
+   * getTemplate (uncached), so tasks are always generated from current steps.
+   */
   async listTemplates(opts: { activeOnly?: boolean } = {}): Promise<ProgramTemplate[]> {
-    const [templateRecords, stepRecords] = await Promise.all([
-      this.at.list(S.templates.table, {
+    const templates = await this.lookup(`templates:${opts.activeOnly ? "active" : "all"}`, async () => {
+      const templateRecords = await this.at.list(S.templates.table, {
         filterByFormula: opts.activeOnly ? `{${S.templates.fields.active}}` : undefined,
         sort: [{ field: S.templates.fields.name }],
-      }),
-      this.at.list(S.steps.table),
-    ]);
-    const steps = stepRecords.map(toStep);
-    return templateRecords.map((r) => toTemplate(r, steps));
+      });
+      // Only these templates' steps, fetched in parallel, instead of paging through the whole table.
+      const stepIds = templateRecords.flatMap((r) => links(r, S.templates.fields.steps));
+      const steps = (await this.at.findMany(S.steps.table, stepIds)).map(toStep);
+      return templateRecords.map((r) => toTemplate(r, steps));
+    });
+    return structuredClone(templates);
+  }
+
+  /** Drop cached template data after a template is created in this app. */
+  private forgetTemplates() {
+    for (const key of [...this.lookups.keys()])
+      if (key.startsWith("templates:") || key === `names:${S.templates.table}`) this.lookups.delete(key);
   }
 
   async getTemplate(id: string): Promise<ProgramTemplate | null> {
@@ -113,29 +172,25 @@ export class AirtableStore implements DataStore {
   // ---------- Projects ----------
 
   async listProjects(): Promise<Project[]> {
-    const [projects, sites, templates] = await Promise.all([
-      this.at.list(S.projects.table, { sort: [{ field: S.projects.fields.startDate, direction: "asc" }] }),
-      this.at.list(S.sites.table),
-      this.at.list(S.templates.table),
-    ]);
-    const siteNames = nameMap(sites, S.sites.fields.name);
-    const templateNames = nameMap(templates, S.templates.fields.name);
-    return projects.map((r) => toProject(r, siteNames, templateNames));
+    const records = await this.at.list(S.projects.table, {
+      sort: [{ field: S.projects.fields.startDate, direction: "asc" }],
+    });
+    return this.withNames(records);
   }
 
   async getProject(id: string): Promise<Project | null> {
     const r = await this.at.get(S.projects.table, id);
-    if (!r) return null;
+    return r ? (await this.withNames([r]))[0] : null;
+  }
+
+  /** Map project records, filling in site and template names from the cached lookups. */
+  private async withNames(records: AirtableRecord[]): Promise<Project[]> {
     const f = S.projects.fields;
-    const [site, template] = await Promise.all([
-      first(links(r, f.site), (sid) => this.at.get(S.sites.table, sid)),
-      first(links(r, f.template), (tid) => this.at.get(S.templates.table, tid)),
+    const [siteNames, templateNames] = await Promise.all([
+      this.names(S.sites.table, S.sites.fields.name, records.map((r) => links(r, f.site)[0] ?? null)),
+      this.names(S.templates.table, S.templates.fields.name, records.map((r) => links(r, f.template)[0] ?? null)),
     ]);
-    return toProject(
-      r,
-      nameMap(site ? [site] : [], S.sites.fields.name),
-      nameMap(template ? [template] : [], S.templates.fields.name),
-    );
+    return records.map((r) => toProject(r, siteNames, templateNames));
   }
 
   async updateProjectStatus(id: string, status: ProjectStatus): Promise<void> {
@@ -290,6 +345,7 @@ export class AirtableStore implements DataStore {
       .filter((u) => u.deps.length > 0)
       .map((u) => ({ id: u.id, fields: { [sf.dependsOn]: u.deps } }));
     if (depUpdates.length) await this.at.update(S.steps.table, depUpdates);
+    this.forgetTemplates(); // after the steps are fully saved, so nobody caches a half-built template
 
     const template = await this.getTemplate(templateRecord.id);
     if (!template) throw new Error("Template was created but could not be read back.");
@@ -417,9 +473,6 @@ function nameMap(records: AirtableRecord[], field: string): Map<string, string> 
 }
 function unique<T>(xs: T[]): T[] {
   return [...new Set(xs)];
-}
-async function first<T>(ids: string[], fn: (id: string) => Promise<T>): Promise<T | null> {
-  return ids[0] ? fn(ids[0]) : null;
 }
 
 function toUser(r: AirtableRecord): User {
