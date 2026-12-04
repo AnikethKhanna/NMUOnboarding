@@ -20,6 +20,7 @@ import { isComplete, isOverdue, openPrerequisites, projectProgress } from "@/lib
 import { TaskStatusForm } from "@/components/task-status-form";
 import { loadWorkflowSettings } from "@/lib/data/workflow-settings";
 import { phasesOf, sortForDisplay } from "@/lib/domain/program-edit";
+import { DeleteProjectButton } from "./delete-project-button";
 import { moveTaskAction } from "./tasks/actions";
 
 export const metadata: Metadata = { title: "Project" };
@@ -79,6 +80,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               <Link href={`/projects/${project.id}/save-as-template`} className={buttonSecondary}>
                 Save as template
               </Link>
+            )}
+            {can(user, "project.delete") && (
+              <DeleteProjectButton projectId={project.id} projectName={project.name} taskCount={allTasks.length} />
             )}
           </div>
         }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, PageHeader, ProgressBar, ProjectStatusBadge, Badge, buttonPrimary } from "@/components/ui";
+import { Alert, Card, PageHeader, ProgressBar, ProjectStatusBadge, Badge, buttonPrimary } from "@/components/ui";
 import { requireUser } from "@/lib/auth/current-user";
 import { ACCESS_SUMMARY, can, canViewProject, canViewTask } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
@@ -23,6 +23,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
   const user = await requireUser();
   const store = getStore();
   const params = await searchParams;
+  const deleted = params.deleted;
   const param = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
   const location = { state: stateCode(param("state")) || "all", city: param("city").trim().slice(0, 100) || "all" };
 
@@ -53,6 +54,11 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
           )
         }
       />
+      {deleted === "1" && (
+        <div className="mb-6">
+          <Alert tone="success">Project deleted, along with its tasks.</Alert>
+        </div>
+      )}
       {hasLocations && <LocationFilter values={location} options={locations} />}
       {visible.length === 0 ? (
         <Card className="p-8 text-center text-slate-600">No projects yet.</Card>

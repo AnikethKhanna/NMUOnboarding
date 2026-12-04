@@ -55,6 +55,12 @@ export interface DataStore {
 
   updateTask(id: string, patch: { status?: TaskStatus; notes?: string }): Promise<Task>;
   updateProjectStatus(id: string, status: ProjectStatus): Promise<void>;
+  /**
+   * Permanently deletes a project and every task in it. Tasks go first, so a
+   * failure part-way leaves the project in place (with fewer tasks) to retry.
+   * Returns how many tasks were deleted.
+   */
+  deleteProject(id: string): Promise<{ deletedTasks: number }>;
 
   // ---- Editing one program's tasks (never touches templates or other programs) ----
 

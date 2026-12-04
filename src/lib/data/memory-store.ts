@@ -226,6 +226,15 @@ export class MemoryStore implements DataStore {
     }
   }
 
+  async deleteProject(id: string): Promise<{ deletedTasks: number }> {
+    const project = this.s.projects.find((p) => p.id === id);
+    if (!project) return { deletedTasks: 0 };
+    const doomed = new Set(project.taskIds);
+    this.s.tasks = this.s.tasks.filter((t) => !doomed.has(t.id));
+    this.s.projects = this.s.projects.filter((p) => p.id !== id);
+    return { deletedTasks: doomed.size };
+  }
+
   async deleteTask(id: string): Promise<void> {
     for (const t of this.s.tasks) t.dependsOnTaskIds = t.dependsOnTaskIds.filter((d) => d !== id);
     for (const p of this.s.projects) p.taskIds = p.taskIds.filter((t) => t !== id);

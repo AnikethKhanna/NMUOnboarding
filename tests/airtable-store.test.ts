@@ -82,6 +82,29 @@ describe("AirtableStore", () => {
     expect(project.status).toBe("Planning");
   });
 
+  it("deletes a project's tasks (in batches of 10) before the project itself", async () => {
+    const template = (await store.getTemplate(ids.big))!;
+    const { drafts } = generateTaskDrafts({ steps: template.steps, startDate: "2027-06-14", endDate: "2027-06-18" });
+    const keep = await store.createProjectWithTasks(
+      { name: "Keep", siteId: ids.site, templateId: ids.template, startDate: "2027-06-14", endDate: null, teamUserIds: [], createdByUserId: ids.admin },
+      generateTaskDrafts({ steps: (await store.getTemplate(ids.template))!.steps, startDate: "2027-06-14", endDate: "2027-06-18" }).drafts,
+    );
+    const doomed = await store.createProjectWithTasks(
+      { name: "Doomed", siteId: ids.site, templateId: ids.big, startDate: "2027-06-14", endDate: "2027-06-18", teamUserIds: [], createdByUserId: ids.admin },
+      drafts,
+    );
+    fake.requests.length = 0;
+
+    expect(await store.deleteProject(doomed.id)).toEqual({ deletedTasks: 141 });
+    const deletes = fake.requests.filter((r) => r.method === "DELETE");
+    expect(deletes.map((r) => r.table)).toEqual([...Array(15).fill(S.tasks.table), S.projects.table]);
+    expect(await store.getProject(doomed.id)).toBeNull();
+    expect(await store.getTasksByIds(doomed.taskIds)).toEqual([]);
+    // Other programs are untouched.
+    expect((await store.getTasksByIds(keep.taskIds)).length).toBe(keep.taskIds.length);
+    expect(await store.deleteProject(doomed.id)).toEqual({ deletedTasks: 0 });
+  });
+
   it("creates a project with generated tasks, dependencies, and a status that persists", async () => {
     const template = (await store.getTemplate(ids.template))!;
     const { drafts } = generateTaskDrafts({
