@@ -13,8 +13,9 @@
  */
 import { canViewProject, canViewTask } from "@/lib/auth/permissions";
 import type { DashboardRow, Scope } from "@/lib/domain/task-dashboard";
+import { parseLocation, type Location } from "@/lib/domain/location";
 import { isComplete, openPrerequisites } from "@/lib/domain/task-state";
-import type { Project, Task, User } from "@/lib/domain/types";
+import type { Project, Site, Task, User } from "@/lib/domain/types";
 import type { DataStore } from "./store";
 
 export interface ScopedTasks {
@@ -27,6 +28,8 @@ export interface ScopedTasks {
   byId: Map<string, Task>;
   users: User[];
   userName: Map<string, string>;
+  /** City/state of each program's site (programs without a usable site location are missing) */
+  locationByProject: Map<string, Location>;
   rows: DashboardRow[];
 }
 
@@ -37,7 +40,10 @@ export function isActiveProject(p: Pick<Project, "status">): boolean {
 export async function loadTasksInScope(store: DataStore, user: User, scope: Scope): Promise<ScopedTasks> {
   // The user list doesn't depend on anything else, so fetch it alongside.
   const usersPromise = store.listUsers();
-  usersPromise.catch(() => {}); // awaited below; avoid an unhandled rejection if an earlier step throws
+  const sitesPromise = store.listSites();
+  // Awaited below; avoid unhandled rejections if an earlier step throws.
+  usersPromise.catch(() => {});
+  sitesPromise.catch(() => {});
   const projects = (await store.listProjects()).filter((p) => canViewProject(user, p) && isActiveProject(p));
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const taskIds = scope === "all" ? projects.flatMap((p) => p.taskIds) : user.assignedTaskIds;
@@ -47,10 +53,12 @@ export async function loadTasksInScope(store: DataStore, user: User, scope: Scop
     return scope === "all" || t.assigneeIds.includes(user.id);
   });
   const inScope = new Set(tasks.map((t) => t.id));
-  const [prereqs, users] = await Promise.all([
+  const [prereqs, users, sites] = await Promise.all([
     store.getTasksByIds([...new Set(tasks.flatMap((t) => t.dependsOnTaskIds))].filter((id) => !inScope.has(id))),
     usersPromise,
+    sitesPromise,
   ]);
+  const locationByProject = projectLocations(projects, sites);
   const byId = new Map([...tasks, ...prereqs].map((t) => [t.id, t]));
   const userName = new Map(users.map((u) => [u.id, u.name]));
   const rows: DashboardRow[] = tasks.map((t) => ({
@@ -58,6 +66,21 @@ export async function loadTasksInScope(store: DataStore, user: User, scope: Scop
     projectName: projectById.get(t.projectId!)!.name,
     blocked: !isComplete(t) && openPrerequisites(t, byId).length > 0,
     assigneeNames: t.assigneeIds.map((id) => userName.get(id) ?? "Unknown"),
+    location: locationByProject.get(t.projectId!),
   }));
-  return { projects, projectById, tasks, byId, users, userName, rows };
+  return { projects, projectById, tasks, byId, users, userName, locationByProject, rows };
+}
+
+/** City/state of each project's site, parsed from the site's Location text. */
+export function projectLocations(
+  projects: Pick<Project, "id" | "siteId">[],
+  sites: Pick<Site, "id" | "location">[],
+): Map<string, Location> {
+  const siteLocation = new Map(sites.map((s) => [s.id, parseLocation(s.location)]));
+  const out = new Map<string, Location>();
+  for (const p of projects) {
+    const loc = p.siteId ? siteLocation.get(p.siteId) : undefined;
+    if (loc && (loc.city || loc.state)) out.set(p.id, loc);
+  }
+  return out;
 }

@@ -9,12 +9,14 @@ import { getStore } from "@/lib/data";
 import { loadTasksInScope } from "@/lib/data/task-scope";
 import { buildPreview, calendarHref, milestoneProjects, projectMilestones } from "@/lib/domain/calendar";
 import { formatDisplayDate, today } from "@/lib/domain/dates";
+import { locationOptions } from "@/lib/domain/location";
 import {
   DUE_FILTERS,
   LABELS,
   SORTS,
   STATUS_FILTERS,
   activeFilterChips,
+  clearFilters,
   applyFilters,
   buildSections,
   filtersToQuery,
@@ -46,7 +48,7 @@ export default async function MyTasksPage({ searchParams }: PageProps<"/my-tasks
   const f = parseFilters(await searchParams, { canSeeEveryone });
 
   // ---- Load only what this person may see (same permission checks as the calendar and task pages) ----
-  const { projects, projectById, tasks, byId, users, userName, rows: allRows } = await loadTasksInScope(
+  const { projects, projectById, tasks, byId, users, userName, locationByProject, rows: allRows } = await loadTasksInScope(
     store,
     user,
     f.scope,
@@ -62,16 +64,20 @@ export default async function MyTasksPage({ searchParams }: PageProps<"/my-tasks
   const cal = { view: "month" as const, date: now };
   const preview = buildPreview(
     filtered,
-    projectMilestones(milestoneProjects(projects, f, { userId: user.id, tasksInScope: tasks })),
+    projectMilestones(
+      milestoneProjects(projects, f, { userId: user.id, tasksInScope: tasks, locationOf: (id) => locationByProject.get(id) }),
+    ),
     now,
   );
 
   const projectsInScope = projects.filter((p) => tasks.some((t) => t.projectId === p.id));
+  const locations = locationOptions(projectsInScope.map((p) => locationByProject.get(p.id)), f.state);
+  const hasLocations = locations.state.length > 1 || locations.city.length > 1;
   const chips = activeFilterChips(f, {
     project: (id) => projectById.get(id)?.name ?? "Unknown program",
     user: (id) => userName.get(id) ?? "Unknown",
   });
-  const resetHref = `/my-tasks${filtersToQuery({ ...f, project: "all", status: "all", due: "any", assignee: "all", q: "" })}`;
+  const resetHref = `/my-tasks${filtersToQuery(clearFilters(f))}`;
   const tile = (key: "status" | "due", value: string): string =>
     `/my-tasks${filtersToQuery(f, { [key]: f[key] === value ? (key === "status" ? "all" : "any") : value } as Partial<DashboardFilters>)}`;
 
@@ -145,12 +151,14 @@ export default async function MyTasksPage({ searchParams }: PageProps<"/my-tasks
         <FilterBar
           key={filtersToQuery(f) /* reset the form when filters change via links */}
           scope={f.scope}
-          values={{ project: f.project, status: f.status, due: f.due, assignee: f.assignee, q: f.q, sort: f.sort }}
+          values={{ project: f.project, state: f.state, city: f.city, status: f.status, due: f.due, assignee: f.assignee, q: f.q, sort: f.sort }}
           options={{
             project: [
               { value: "all", label: "All programs" },
               ...projectsInScope.map((p) => ({ value: p.id, label: p.name })),
             ],
+            state: hasLocations ? locations.state : null,
+            city: hasLocations ? locations.city : null,
             status: STATUS_FILTERS.map((s) => ({ value: s, label: LABELS.status[s] })),
             due: DUE_FILTERS.map((d) => ({ value: d, label: LABELS.due[d] })),
             assignee:

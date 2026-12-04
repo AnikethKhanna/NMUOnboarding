@@ -20,8 +20,17 @@ interface Props {
   action?: string;
   /** Extra state to keep when filters change, e.g. the calendar's view and date */
   hidden?: Record<string, string>;
-  values: { project: string; status: string; due: string; assignee: string; q: string; sort: string };
-  options: { project: Option[]; status: Option[]; due: Option[]; assignee: Option[] | null; sort: Option[] | null };
+  values: { project: string; state: string; city: string; status: string; due: string; assignee: string; q: string; sort: string };
+  options: {
+    project: Option[];
+    /** null hides the State/City filters (no program has a site location) */
+    state: Option[] | null;
+    city: Option[] | null;
+    status: Option[];
+    due: Option[];
+    assignee: Option[] | null;
+    sort: Option[] | null;
+  };
 }
 
 /**
@@ -37,7 +46,12 @@ export function FilterBar({ scope, action = "/my-tasks", hidden = {}, values, op
       <select
         name={name}
         defaultValue={values[name]}
-        onChange={submit}
+        onChange={() => {
+          // A city belongs to one state, so picking a new state clears the city.
+          const city = ref.current?.elements.namedItem("city");
+          if (name === "state" && city instanceof HTMLSelectElement) city.value = "all";
+          submit();
+        }}
         className={inputFor(values[name] !== opts[0]?.value && name !== "sort")}
       >
         {opts.map((o) => (
@@ -55,7 +69,7 @@ export function FilterBar({ scope, action = "/my-tasks", hidden = {}, values, op
       method="get"
       action={action}
       aria-label="Filter and sort tasks"
-      className="grid grid-cols-2 items-end gap-3 md:grid-cols-3 lg:grid-cols-6"
+      className="grid grid-cols-2 items-end gap-3 md:grid-cols-3 lg:grid-cols-5"
     >
       {scope !== "mine" && <input type="hidden" name="scope" value={scope} />}
       {Object.entries(hidden).map(([name, value]) => (
@@ -72,6 +86,8 @@ export function FilterBar({ scope, action = "/my-tasks", hidden = {}, values, op
         />
       </label>
       {select("project", "Program", options.project)}
+      {options.state && select("state", "State", options.state)}
+      {options.city && select("city", "City", options.city)}
       {select("status", "Status", options.status)}
       {select("due", "Due", options.due)}
       {options.assignee && select("assignee", "Assignee", options.assignee)}

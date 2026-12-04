@@ -24,11 +24,13 @@ const row = (t: Task, extra: Partial<DashboardRow> = {}): DashboardRow => ({
 });
 const f = (over: Partial<DashboardFilters> = {}): DashboardFilters => ({ ...DEFAULT_FILTERS, ...over });
 
+const seattle = { city: "Seattle", state: "WA" };
+const portland = { city: "Portland", state: "OR" };
 const rows: DashboardRow[] = [
-  row(task({ id: "late", title: "Send insurance forms", dueDate: "2027-03-01", status: "In Progress" })),
+  row(task({ id: "late", title: "Send insurance forms", dueDate: "2027-03-01", status: "In Progress" }), { location: seattle }),
   row(task({ id: "soon", title: "Order caps", dueDate: "2027-03-14" })),
-  row(task({ id: "started", title: "Recruit volunteers", dueDate: "2027-05-01", status: "In Progress", projectId: "pB", assigneeIds: ["u2"] })),
-  row(task({ id: "later", title: "Write report", dueDate: "2027-06-01", projectId: "pB" }), { blocked: true }),
+  row(task({ id: "started", title: "Recruit volunteers", dueDate: "2027-05-01", status: "In Progress", projectId: "pB", assigneeIds: ["u2"] }), { location: portland }),
+  row(task({ id: "later", title: "Write report", dueDate: "2027-06-01", projectId: "pB" }), { blocked: true, location: portland }),
   row(task({ id: "nodate", title: "Thank donors", dueDate: null, assigneeIds: [] })),
   row(task({ id: "done", title: "Sign agreement", dueDate: "2027-02-01", status: "Done" })),
   row(task({ id: "skip", title: "Optional flyer", dueDate: "2027-03-12", status: "Not Needed" })),
@@ -74,6 +76,9 @@ describe("filters", () => {
     ["assignee", { scope: "all", assignee: "u2" }, ["started"]],
     ["unassigned", { scope: "all", assignee: "unassigned" }, ["nodate"]],
     ["search (case-insensitive)", { q: "REPORT" }, ["later"]],
+    ["state", { state: "OR" }, ["started", "later"]],
+    ["city", { city: "Seattle, WA" }, ["late"]],
+    ["state and city that don't match", { state: "OR", city: "Seattle, WA" }, []],
   ])("%s", (_name, over, expected) => {
     expect(ids(applyFilters(rows, f(over), TODAY))).toEqual(expected);
   });
@@ -98,7 +103,10 @@ describe("URL state", () => {
   it("parses valid values and ignores junk", () => {
     expect(parseFilters({ status: "Done", due: "next7", sort: "title", q: "  caps ", project: "pA" }, { canSeeEveryone: false }))
       .toEqual({ ...DEFAULT_FILTERS, status: "Done", due: "next7", sort: "title", q: "caps", project: "pA" });
-    expect(parseFilters({ status: "bogus", due: "x", sort: "y" }, { canSeeEveryone: true })).toEqual(DEFAULT_FILTERS);
+    expect(parseFilters({ status: "bogus", due: "x", sort: "y", state: "all" }, { canSeeEveryone: true })).toEqual(DEFAULT_FILTERS);
+    expect(parseFilters({ state: "wa", city: " Seattle, WA " }, { canSeeEveryone: false }))
+      .toEqual({ ...DEFAULT_FILTERS, state: "WA", city: "Seattle, WA" });
+    expect(parseFilters({ state: "Narnia" }, { canSeeEveryone: false }).state).toBe("all");
   });
 
   it("never gives staff the 'everyone' scope or an assignee filter", () => {
@@ -122,5 +130,8 @@ describe("URL state", () => {
     expect(chips.map((c) => c.label)).toEqual(["Project: Bravo program", "Due: Overdue"]);
     expect(chips[0].removeHref).toBe("/my-tasks?scope=all&due=overdue");
     expect(activeFilterChips(DEFAULT_FILTERS, { project: String, user: String })).toEqual([]);
+    const located = activeFilterChips(f({ state: "WA", city: "Seattle, WA" }), { project: String, user: String });
+    expect(located.map((c) => c.label)).toEqual(["State: Washington", "City: Seattle, WA"]);
+    expect(located[0].removeHref).toBe("/my-tasks?city=Seattle%2C+WA");
   });
 });
