@@ -36,7 +36,7 @@ source of task data. The calendar holds copies that the app keeps up to date.
 | **Only our events** | The app only lists, updates and deletes events it created. These carry private tags (`nmuApp`, `nmuUser`) and an `nmu…` ID. Nothing else in the calendar is touched. |
 | **Deadline reminders** | Pop-ups 1, 2, 3 and/or 7 days before, at a chosen time in the calendar's time zone. Overdue tasks get no reminders, because past-due pop-ups would be useless. |
 | **Overdue reminder** | One short timed event, "NMU: 3 overdue tasks", listing them. **Weekly**: it sits on the next Monday. **Daily**: today. Or off. It is a single event that only moves on those days, so repeated syncs never create extra notifications. It disappears when nothing is overdue. |
-| **Settings** | **Google Calendar** in the nav (`/settings/calendar`): connect, choose a calendar (only ones the person owns), turn syncing on or off, set reminders and the overdue reminder, sync now, and disconnect. Disconnecting revokes access at Google and can remove the NMU events. |
+| **Settings** | **Google Calendar sync** on the Calendar page (`/calendar/google`): connect, choose a calendar (only ones the person owns), turn syncing on or off, set reminders and the overdue reminder, sync now, and disconnect. Disconnecting revokes access at Google and can remove the NMU events. |
 | **In-app** | Overdue work is already flagged in the app: the Overdue tile and section on My Tasks, and the red "Overdue" labels on the calendar. |
 
 ### When syncs happen

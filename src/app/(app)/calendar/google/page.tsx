@@ -35,7 +35,7 @@ const WARNINGS: Record<string, string> = {
   "remove-failed": "Some NMU events couldn't be removed from Google Calendar; you can delete them there.",
 };
 
-export default async function CalendarSettingsPage({ searchParams }: PageProps<"/settings/calendar">) {
+export default async function CalendarSettingsPage({ searchParams }: PageProps<"/calendar/google">) {
   const user = await requireUser();
   const q = await searchParams;
   const param = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : "");
@@ -47,7 +47,7 @@ export default async function CalendarSettingsPage({ searchParams }: PageProps<"
       description="Optional: put the deadlines of tasks assigned to you in your own Google Calendar, with reminders."
       actions={
         <Link href="/calendar" className={buttonSecondary}>
-          In-app calendar
+          Back to calendar
         </Link>
       }
     />

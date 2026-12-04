@@ -14,7 +14,7 @@ export async function updateWorkflow(_previous: WorkflowState, form: FormData): 
     let input: unknown;
     try { input = JSON.parse(raw); } catch { return { error: "Invalid configuration. Reload and try again." }; }
     const result = await saveWorkflowSettings(getStore(), current, input, String(form.get("revision") ?? ""));
-    revalidatePath("/settings/workflow");
+    revalidatePath("/templates/workflow");
     revalidatePath("/projects", "layout");
     return { success: "Workflow settings saved. Existing task dates and labels are unchanged.", revision: result.revision };
   } catch (error) {

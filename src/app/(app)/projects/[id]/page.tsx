@@ -56,7 +56,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
     <>
       <nav className="mb-4 text-sm">
         <Link href="/projects" className="text-brand-700 hover:underline">
-          ← All projects
+          ← Projects
         </Link>
       </nav>
       <PageHeader

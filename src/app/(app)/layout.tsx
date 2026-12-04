@@ -13,11 +13,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const items = [
     { href: "/my-tasks", label: "My Tasks" },
     { href: "/calendar", label: "Calendar" },
-    { href: "/projects", label: "All Projects" },
+    { href: "/projects", label: "Projects" },
     ...(can(user, "template.manage") ? [{ href: "/templates", label: "Templates" }] : []),
-    ...(can(user, "project.create") ? [{ href: "/projects/new", label: "New Project" }] : []),
-    ...(can(user, "calendar.sync") ? [{ href: "/settings/calendar", label: "Google Calendar" }] : []),
-    ...(can(user, "workflow.manage") ? [{ href: "/settings/workflow", label: "Workflow Settings" }] : []),
   ];
   return <>
     <a href="#main-content" className="skip-link">Skip to main content</a>

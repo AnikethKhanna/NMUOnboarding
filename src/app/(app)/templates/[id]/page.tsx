@@ -43,7 +43,7 @@ export default async function TemplatePage({ params, searchParams }: PageProps<"
         {created === "1" && <Alert tone="success">Template saved. You can now start new programs from it.</Alert>}
         <Alert tone="info">
           <strong>This is a reusable template.</strong> Changes to a template only affect programs created afterwards —
-          existing programs keep their own copies. To change one program, open it from All Projects and use &ldquo;Add
+          existing programs keep their own copies. To change one program, open it from Projects and use &ldquo;Add
           task&rdquo; or &ldquo;Edit&rdquo;.{" "}
           {store.kind === "airtable"
             ? "Template steps are edited in Airtable (Template Steps table) for now."

@@ -17,7 +17,7 @@ import { encryptToken } from "@/lib/google/token-crypto";
  */
 export async function GET(request: NextRequest) {
   const done = (query: string) => {
-    const res = NextResponse.redirect(new URL(`/settings/calendar?${query}`, request.url));
+    const res = NextResponse.redirect(new URL(`/calendar/google?${query}`, request.url));
     res.cookies.delete({ name: CALENDAR_OAUTH_STATE_COOKIE, path: CALENDAR_OAUTH_PATH });
     return res;
   };
