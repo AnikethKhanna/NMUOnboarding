@@ -114,3 +114,22 @@ describe("calendar respects permissions", () => {
     expect((await calendarFor(MORGAN, "mine")).unscheduled).toEqual([]);
   });
 });
+
+describe("location filters", () => {
+  it("tags each task with its program's site city and state", async () => {
+    const scoped = await loadTasksInScope(store, await userFor(ADMIN), "all");
+    expect(new Set(scoped.rows.map((r) => r.location && `${r.location.city}|${r.location.state}`))).toEqual(new Set(["Seattle|WA"]));
+  });
+
+  it("hides program dates outside the chosen location, like tasks", async () => {
+    const scoped = await loadTasksInScope(store, await userFor(ADMIN), "all");
+    const at = (state: string) =>
+      milestoneProjects(scoped.projects, { ...DEFAULT_FILTERS, scope: "all", state }, {
+        userId: ADMIN,
+        tasksInScope: scoped.tasks,
+        locationOf: (id) => scoped.locationByProject.get(id),
+      }).map((p) => p.name);
+    expect(at("WA")).toEqual(["Alpha", "Charlie"]);
+    expect(at("OR")).toEqual([]);
+  });
+});

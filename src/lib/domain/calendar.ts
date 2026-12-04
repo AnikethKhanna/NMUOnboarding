@@ -20,6 +20,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from "./dates";
+import { matchesLocation, type Location } from "./location";
 import { DEFAULT_FILTERS, filtersToQuery, type DashboardFilters, type DashboardRow } from "./task-dashboard";
 import { isComplete } from "./task-state";
 import type { Project, Task } from "./types";
@@ -168,13 +169,14 @@ export function projectMilestones(projects: Pick<Project, "id" | "name" | "start
 export function milestoneProjects<P extends Pick<Project, "id" | "teamUserIds">>(
   projects: P[],
   f: DashboardFilters,
-  ctx: { userId: string; tasksInScope: Pick<Task, "projectId">[] },
+  ctx: { userId: string; tasksInScope: Pick<Task, "projectId">[]; locationOf?: (projectId: string) => Location | undefined },
 ): P[] {
   if (!milestonesShown(f)) return [];
   const withMyTasks = new Set(ctx.tasksInScope.map((t) => t.projectId));
   return projects.filter(
     (p) =>
       (f.project === "all" || f.project === p.id) &&
+      matchesLocation(ctx.locationOf?.(p.id), f) &&
       (f.scope === "all" || withMyTasks.has(p.id) || p.teamUserIds.includes(ctx.userId)),
   );
 }

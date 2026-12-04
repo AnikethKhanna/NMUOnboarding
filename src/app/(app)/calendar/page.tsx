@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth/current-user";
 import { ACCESS_SUMMARY, can } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
 import { loadTasksInScope } from "@/lib/data/task-scope";
+import { locationOptions } from "@/lib/domain/location";
 import {
   anchorForViewSwitch,
   buildCalendar,
@@ -26,6 +27,7 @@ import {
   LABELS,
   STATUS_FILTERS,
   activeFilterChips,
+  clearFilters,
   applyFilters,
   filtersToQuery,
   parseFilters,
@@ -51,13 +53,15 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
   const now = today();
   const cal = parseCalendarParams(params, now);
 
-  const { projects, projectById, tasks, users, userName, rows: allRows } = await loadTasksInScope(
+  const { projects, projectById, tasks, users, userName, locationByProject, rows: allRows } = await loadTasksInScope(
     getStore(),
     user,
     f.scope,
   );
   const shown = applyFilters(allRows, f, now);
-  const milestones = projectMilestones(milestoneProjects(projects, f, { userId: user.id, tasksInScope: tasks }));
+  const milestones = projectMilestones(
+    milestoneProjects(projects, f, { userId: user.id, tasksInScope: tasks, locationOf: (id) => locationByProject.get(id) }),
+  );
   const model = buildCalendar({ rows: shown, milestones, cal, todayIso: now });
 
   const href = (over: Partial<CalendarParams> = {}, filters: DashboardFilters = f) =>
@@ -68,8 +72,10 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
     { project: (id) => projectById.get(id)?.name ?? "Unknown program", user: (id) => userName.get(id) ?? "Unknown" },
     (filters) => href({}, filters),
   );
-  const resetHref = href({}, { ...f, project: "all", status: "all", due: "any", assignee: "all", q: "" });
+  const resetHref = href({}, clearFilters(f));
   const projectsInScope = projects.filter((p) => tasks.some((t) => t.projectId === p.id));
+  const locations = locationOptions(projectsInScope.map((p) => locationByProject.get(p.id)), f.state);
+  const hasLocations = locations.state.length > 1 || locations.city.length > 1;
   const hidden: Record<string, string> = {};
   if (cal.view !== "month") hidden.view = cal.view;
   if (cal.date !== now) hidden.date = cal.date;
@@ -123,6 +129,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
             { value: "all", label: "All programs" },
             ...projectsInScope.map((p) => ({ value: p.id, label: p.name })),
           ]}
+          locations={hasLocations ? locations : null}
           assigneeOptions={
             f.scope === "all"
               ? [
@@ -250,11 +257,13 @@ function FilterBarForCalendar({
   f,
   hidden,
   projectOptions,
+  locations,
   assigneeOptions,
 }: {
   f: DashboardFilters;
   hidden: Record<string, string>;
   projectOptions: { value: string; label: string }[];
+  locations: ReturnType<typeof locationOptions> | null;
   assigneeOptions: { value: string; label: string }[] | null;
 }) {
   return (
@@ -263,9 +272,11 @@ function FilterBarForCalendar({
       action="/calendar"
       hidden={hidden}
       scope={f.scope}
-      values={{ project: f.project, status: f.status, due: f.due, assignee: f.assignee, q: f.q, sort: f.sort }}
+      values={{ project: f.project, state: f.state, city: f.city, status: f.status, due: f.due, assignee: f.assignee, q: f.q, sort: f.sort }}
       options={{
         project: projectOptions,
+        state: locations?.state ?? null,
+        city: locations?.city ?? null,
         status: STATUS_FILTERS.map((s) => ({ value: s, label: LABELS.status[s] })),
         due: DUE_FILTERS.map((d) => ({ value: d, label: LABELS.due[d] })),
         assignee: assigneeOptions,

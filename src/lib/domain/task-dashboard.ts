@@ -6,6 +6,7 @@
  * filtered view can be bookmarked or shared, and the browser's Back button works.
  */
 import { addDays } from "./dates";
+import { matchesLocation, stateCode, stateName, type Location } from "./location";
 import { isComplete, isOverdue } from "./task-state";
 import { TASK_STATUSES, type Task, type TaskStatus } from "./types";
 
@@ -28,6 +29,10 @@ export interface DashboardFilters {
   due: DueFilter;
   /** user ID, "all" or "unassigned" — only honoured with scope "all" */
   assignee: string;
+  /** state code of the program's site, or "all" */
+  state: string;
+  /** "City, ST" of the program's site (see cityKey), or "all" */
+  city: string;
   /** case-insensitive text search in task titles */
   q: string;
   sort: SortKey;
@@ -39,9 +44,16 @@ export const DEFAULT_FILTERS: DashboardFilters = {
   status: "all",
   due: "any",
   assignee: "all",
+  state: "all",
+  city: "all",
   q: "",
   sort: "due",
 };
+
+/** Every filter that narrows the list cleared (scope and sort kept), for "Reset filters". */
+export function clearFilters(f: DashboardFilters): DashboardFilters {
+  return { ...DEFAULT_FILTERS, scope: f.scope, sort: f.sort };
+}
 
 export const LABELS = {
   status: {
@@ -83,6 +95,8 @@ export function parseFilters(params: Params, opts: { canSeeEveryone: boolean }):
     status: pick(one("status"), STATUS_FILTERS, "all"),
     due: pick(one("due"), DUE_FILTERS, "any"),
     assignee: scope === "all" ? one("assignee") || "all" : "all",
+    state: stateCode(one("state")) || "all",
+    city: one("city").trim().slice(0, 100) || "all",
     q: one("q").trim().slice(0, 100),
     sort: pick(one("sort"), SORTS, "due"),
   };
@@ -106,14 +120,17 @@ export interface DashboardRow {
   blocked: boolean;
   /** Display names of the people assigned */
   assigneeNames: string[];
+  /** City/state of the program's site, when it has one */
+  location?: Location;
 }
 
 export function applyFilters(rows: DashboardRow[], f: DashboardFilters, todayIso: string): DashboardRow[] {
   const in7 = addDays(todayIso, 7);
   const in30 = addDays(todayIso, 30);
   const q = f.q.toLowerCase();
-  return rows.filter(({ task: t, blocked }) => {
+  return rows.filter(({ task: t, blocked, location }) => {
     if (f.project !== "all" && t.projectId !== f.project) return false;
+    if (!matchesLocation(location, f)) return false;
     if (f.status === "open" && isComplete(t)) return false;
     if (f.status === "blocked" && (isComplete(t) || !blocked)) return false;
     if ((TASK_STATUSES as readonly string[]).includes(f.status) && t.status !== (f.status as TaskStatus)) return false;
@@ -216,6 +233,8 @@ export function activeFilterChips(
   const add = (key: keyof DashboardFilters, label: string) =>
     chips.push({ key, label, removeHref: hrefFor({ ...f, [key]: DEFAULT_FILTERS[key] }) });
   if (f.project !== "all") add("project", `Project: ${names.project(f.project)}`);
+  if (f.state !== "all") add("state", `State: ${stateName(f.state)}`);
+  if (f.city !== "all") add("city", `City: ${f.city}`);
   if (f.status !== "all") add("status", `Status: ${LABELS.status[f.status]}`);
   if (f.due !== "any") add("due", `Due: ${LABELS.due[f.due]}`);
   if (f.assignee !== "all")

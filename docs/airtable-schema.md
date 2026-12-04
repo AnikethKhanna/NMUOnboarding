@@ -68,7 +68,7 @@ App users are rows in this table. They do **not** need Airtable seats.
 | Field | Type |
 | --- | --- |
 | Name (primary) | Single line text |
-| Location | Single line text |
+| Location | Single line text: write it as "City, ST" (e.g. "Seattle, WA") so the State and City filters can read it |
 | Partner Organization | Single line text |
 | Site Type | Single select (e.g. University, YMCA) |
 | Contacts | Long text |

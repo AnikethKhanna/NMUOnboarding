@@ -5,24 +5,35 @@ import { Card, PageHeader, ProgressBar, ProjectStatusBadge, Badge, buttonPrimary
 import { requireUser } from "@/lib/auth/current-user";
 import { ACCESS_SUMMARY, can, canViewProject, canViewTask } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
+import { projectLocations } from "@/lib/data/task-scope";
 import { formatDisplayDate, today } from "@/lib/domain/dates";
+import { cityKey, locationOptions, matchesLocation, stateCode } from "@/lib/domain/location";
 import { projectProgress } from "@/lib/domain/task-state";
 import type { Project, Task, User } from "@/lib/domain/types";
+import { LocationFilter } from "./location-filter";
 
 export const metadata: Metadata = { title: "Projects" };
 
 /**
  * Projects (Feature C, basic). Admins see every project; Staff see projects
  * where they have tasks, with progress counted over their own tasks only.
+ * Can be narrowed to a state and city (from each project's site location).
  */
-export default async function ProjectsPage() {
+export default async function ProjectsPage({ searchParams }: PageProps<"/projects">) {
   const user = await requireUser();
   const store = getStore();
+  const params = await searchParams;
+  const param = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
+  const location = { state: stateCode(param("state")) || "all", city: param("city").trim().slice(0, 100) || "all" };
+
   // Active work first; finished projects (history) at the end.
   const done = (p: { status: string }) => (p.status === "Completed" || p.status === "Cancelled" ? 1 : 0);
-  const projects = (await store.listProjects())
-    .filter((p) => canViewProject(user, p))
-    .sort((a, b) => done(a) - done(b));
+  const [allProjects, sites] = await Promise.all([store.listProjects(), store.listSites()]);
+  const visible = allProjects.filter((p) => canViewProject(user, p)).sort((a, b) => done(a) - done(b));
+  const locationByProject = projectLocations(visible, sites);
+  const projects = visible.filter((p) => matchesLocation(locationByProject.get(p.id), location));
+  const locations = locationOptions(visible.map((p) => locationByProject.get(p.id)), location.state);
+  const hasLocations = locations.state.length > 1 || locations.city.length > 1;
   // Tasks only feed the progress bars, which stream in once they arrive, so
   // the project cards show straight away instead of waiting for every task.
   const tasks = store.getTasksByIds(projects.flatMap((p) => p.taskIds));
@@ -42,8 +53,16 @@ export default async function ProjectsPage() {
           )
         }
       />
-      {projects.length === 0 ? (
+      {hasLocations && <LocationFilter values={location} options={locations} />}
+      {visible.length === 0 ? (
         <Card className="p-8 text-center text-slate-600">No projects yet.</Card>
+      ) : projects.length === 0 ? (
+        <Card className="p-8 text-center text-slate-600">
+          No projects in this location.{" "}
+          <Link href="/projects" className="font-semibold text-brand-700 hover:underline">
+            Show all projects
+          </Link>
+        </Card>
       ) : (
         <>
         <Suspense fallback={<OverallProgressPlaceholder />}>
@@ -59,7 +78,9 @@ export default async function ProjectsPage() {
                       <div>
                         <h2 className="font-semibold text-slate-900">{p.name}</h2>
                         <p className="text-sm text-slate-600">
-                          {p.siteName || "No site"} · {p.templateName}
+                          {p.siteName || "No site"}
+                          {locationByProject.has(p.id) && <> ({locationLabel(locationByProject.get(p.id)!)})</>} ·{" "}
+                          {p.templateName}
                         </p>
                       </div>
                       <ProjectStatusBadge status={p.status} />
@@ -78,6 +99,10 @@ export default async function ProjectsPage() {
       )}
     </>
   );
+}
+
+function locationLabel(loc: { city: string; state: string }): string {
+  return loc.city ? cityKey(loc) : loc.state;
 }
 
 /**
