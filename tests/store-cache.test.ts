@@ -39,6 +39,19 @@ describe("data store hot-reload cache", () => {
     expect(getStore()).toBe(store);
   });
 
+  it.each(["memory", "airtable"])("replaces a %s store that is missing a newer method", async (backend) => {
+    configure(backend);
+    const { getStore } = await import("@/lib/data");
+    const current = getStore();
+    // Simulate an instance created before deleteProject existed.
+    const outdated = Object.assign(Object.create(Object.getPrototypeOf(current)), current, { deleteProject: undefined });
+    Object.defineProperty(outdated, "kind", { value: backend });
+    cache.__nmuStore = outdated;
+    const store = getStore();
+    expect(store).not.toBe(outdated);
+    expect(typeof store.deleteProject).toBe("function");
+  });
+
   it("preserves compatible stores and saved settings across module reloads", async () => {
     configure("memory");
     delete cache.__nmuStore;

@@ -11,6 +11,7 @@ import { isDemoEmail } from "./demo-accounts";
 
 export const PERMISSIONS = [
   "project.create", // create projects (and generate their tasks)
+  "project.delete", // permanently delete a project and all of its tasks
   "project.viewAll", // see every project, not only ones you have tasks in
   "task.viewAll", // see every task in a project you can see, not only your own
   "task.updateOwn", // change status on tasks assigned to you

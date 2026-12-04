@@ -133,3 +133,14 @@ describe("location filters", () => {
     expect(at("OR")).toEqual([]);
   });
 });
+
+describe("deleting a project", () => {
+  it("removes the project and only its tasks, and people lose them from their views", async () => {
+    const alpha = (await store.listProjects()).find((p) => p.name === "Alpha")!;
+    expect(await store.deleteProject(alpha.id)).toEqual({ deletedTasks: 5 });
+    expect((await store.listProjects()).map((p) => p.name).sort()).toEqual(["Bravo (finished)", "Charlie"]);
+    expect(await titles(MORGAN, "mine")).toEqual(["morganC"]);
+    expect(await titles(SAM, "mine")).toEqual([]);
+    expect(await store.getTask(taskId.samA)).toBeNull();
+  });
+});

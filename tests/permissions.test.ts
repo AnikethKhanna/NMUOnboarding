@@ -18,8 +18,8 @@ describe("permissions", () => {
     expect(canUpdateTask(admin, project, otherTask)).toBe(true);
   });
 
-  it("only admins edit program tasks and manage templates by default", () => {
-    for (const p of ["program.editTasks", "template.manage"] as const) {
+  it("only admins edit program tasks, manage templates and delete projects by default", () => {
+    for (const p of ["program.editTasks", "template.manage", "project.delete"] as const) {
       expect(can(user({ accessLevel: "Admin" }), p)).toBe(true);
       expect(can(user({ accessLevel: "Staff", assignedTaskIds: ["t1"] }), p)).toBe(false);
       expect(can(user({ accessLevel: "Partner" }), p)).toBe(false);

@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { AuthorizationError, getCurrentUser, requirePermission } from "@/lib/auth/current-user";
-import { canUpdateTask } from "@/lib/auth/permissions";
+import { AuthorizationError, getCurrentUser, invalidateUserCache, requirePermission } from "@/lib/auth/current-user";
+import { canUpdateTask, canViewProject } from "@/lib/auth/permissions";
 import { queueCalendarSync } from "@/lib/calendar-sync";
 import { getStore } from "@/lib/data";
 import { isIsoDate } from "@/lib/domain/dates";
@@ -125,4 +125,37 @@ export async function updateTaskStatus(_prev: TaskUpdateState, formData: FormDat
     console.error("updateTaskStatus failed:", err instanceof Error ? err.message : "unknown error");
     return { error: "Couldn't save. Please try again." };
   }
+}
+
+export interface DeleteProjectState {
+  error?: string;
+}
+
+/**
+ * Permanently delete a project and all of its tasks (Admins only). The browser
+ * asks "Are you sure?" first; the server re-checks permission and that the
+ * project still exists, and requires the confirmation field the dialog sends.
+ */
+export async function deleteProject(_prev: DeleteProjectState, formData: FormData): Promise<DeleteProjectState> {
+  const projectId = String(formData.get("projectId") ?? "");
+  try {
+    const user = await requirePermission("project.delete");
+    if (formData.get("confirm") !== "delete") return { error: "Confirm the deletion first." };
+    const store = getStore();
+    const project = await store.getProject(projectId);
+    if (!project || !canViewProject(user, project)) return { error: "That project no longer exists." };
+    // Everyone assigned a task here gets their Google Calendar event removed.
+    const assignees = (await store.getTasksByIds(project.taskIds)).flatMap((t) => t.assigneeIds);
+    await store.deleteProject(project.id);
+    invalidateUserCache(); // cached users still list the deleted tasks and project
+    queueCalendarSync(assignees);
+  } catch (err) {
+    if (err instanceof AuthorizationError) return { error: err.message };
+    console.error("deleteProject failed:", err instanceof Error ? err.message : "unknown error");
+    return { error: "Couldn't delete the project. Nothing may have been deleted, or only some tasks; try again." };
+  }
+  revalidatePath("/projects", "layout");
+  revalidatePath("/my-tasks");
+  revalidatePath("/calendar");
+  redirect("/projects?deleted=1");
 }

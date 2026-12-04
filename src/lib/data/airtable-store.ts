@@ -197,6 +197,16 @@ export class AirtableStore implements DataStore {
     await this.at.update(S.projects.table, [{ id, fields: { [S.projects.fields.status]: status } }]);
   }
 
+  async deleteProject(id: string): Promise<{ deletedTasks: number }> {
+    const project = await this.getProject(id);
+    if (!project) return { deletedTasks: 0 };
+    // Tasks only depend on tasks in the same program, so no other program needs
+    // unlinking; Airtable drops the links from Users automatically.
+    await this.at.destroy(S.tasks.table, project.taskIds);
+    await this.at.destroy(S.projects.table, [id]);
+    return { deletedTasks: project.taskIds.length };
+  }
+
   // ---------- Tasks ----------
 
   async getTask(id: string): Promise<Task | null> {
