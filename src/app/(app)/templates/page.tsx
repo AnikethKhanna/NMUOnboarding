@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Alert, Card, PageHeader } from "@/components/ui";
+import { Alert, Card, PageHeader, buttonSecondary } from "@/components/ui";
 import { requireUser } from "@/lib/auth/current-user";
 import { can } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
@@ -17,6 +17,13 @@ export default async function TemplatesPage() {
       <PageHeader
         title="Program templates"
         description="Reusable starting points. Creating a program copies a template's tasks; editing a program never changes its template."
+        actions={
+          can(user, "workflow.manage") && (
+            <Link href="/templates/workflow" className={buttonSecondary}>
+              Workflow settings
+            </Link>
+          )
+        }
       />
       <ul className="grid gap-4 md:grid-cols-2">
         {templates.map((t) => (

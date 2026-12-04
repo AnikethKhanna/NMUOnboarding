@@ -83,9 +83,16 @@ export default async function CalendarPage({ searchParams }: PageProps<"/calenda
         title={f.scope === "all" ? "Everyone's calendar" : "My calendar"}
         description={`Signed in as ${user.name} (${user.accessLevel}): ${ACCESS_SUMMARY[user.accessLevel]}`}
         actions={
-          <Link href={listHref} className={buttonSecondary}>
-            List view
-          </Link>
+          <>
+            <Link href={listHref} className={buttonSecondary}>
+              List view
+            </Link>
+            {can(user, "calendar.sync") && (
+              <Link href="/calendar/google" className={buttonSecondary}>
+                Google Calendar sync
+              </Link>
+            )}
+          </>
         }
       />
 

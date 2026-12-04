@@ -8,7 +8,7 @@ This change makes **phase choices/order** and **reusable deadline presets** conf
 
 ## Using Workflow Settings
 
-An active Admin can open **Workflow Settings** from the navigation.
+An active Admin can open **Workflow settings** from the Templates page (`/templates/workflow`).
 
 - Add a named phase, move phases up/down, and archive/reactivate custom phases.
 - Required phases (Pre-launch, During program, Post-program) stay available. Names cannot be renamed or deleted after saving: archive an old phase and add a new one instead.

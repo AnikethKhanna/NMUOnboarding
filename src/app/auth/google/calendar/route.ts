@@ -14,7 +14,7 @@ import { CALENDAR_SCOPES } from "@/lib/google/google-api";
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.redirect(new URL("/sign-in", request.url));
-  const settings = new URL("/settings/calendar", request.url);
+  const settings = new URL("/calendar/google", request.url);
   if (!can(user, "calendar.sync")) return NextResponse.redirect(`${settings}?error=not-allowed`);
   const google = getGoogleOAuthConfig();
   if (!google || calendarSyncBlocker()) return NextResponse.redirect(`${settings}?error=not-configured`);

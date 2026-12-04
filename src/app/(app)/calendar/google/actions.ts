@@ -25,7 +25,7 @@ import { decryptToken } from "@/lib/google/token-crypto";
  * Results are reported with fixed codes in the URL, never with free text.
  */
 
-const PAGE = "/settings/calendar";
+const PAGE = "/calendar/google";
 
 async function context() {
   const user = await requirePermission("calendar.sync");

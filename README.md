@@ -31,14 +31,14 @@ Airtable as the data store, hosted on Vercel.
   label. Clicking a task opens its task page. Tasks with no due date are
   listed under **No due date**.
 - **Google Calendar sync (optional):** staff connect their own Google
-  Calendar under **Google Calendar**. Their assigned task deadlines appear as
+  Calendar from **Google Calendar sync** on the Calendar page. Their assigned task deadlines appear as
   events with reminders (default 2 days before), kept up to date as tasks
   change, plus one combined overdue reminder (weekly by default). Needs Google
   Cloud, Airtable and Vercel setup: see
   [docs/google-calendar.md](docs/google-calendar.md), which also has the
   **handoff checklist** for moving the Google Cloud project, secrets and
   hosting to NMU-owned accounts, and a troubleshooting table.
-- **All Projects**.
+- **Projects**.
 - **Flexible programs:** admins can add, edit, remove and reorder tasks in one
   program without changing its template or other programs. **Save as
   Template** turns a program into a new reusable template. The **Templates**
@@ -52,7 +52,7 @@ next.
 ## Sponsor feedback: exports and configurable workflows
 
 - **Export to Google Sheets** on My Tasks preserves the current scope, filters and sorting. It creates a new formatted sheet through Google OAuth with per-file access; CSV is also available. [Google setup and behavior](docs/google-sheets-export.md).
-- **Workflow Settings** lets Admins add/archive/order phases and manage deadline presets used by Add/Edit Task. Airtable persistence uses one additive optional table; existing task records and template schedules are preserved. [Setup and constraints](docs/workflow-settings.md).
+- **Workflow settings** (a button on the Templates page) lets Admins add/archive/order phases and manage deadline presets used by Add/Edit Task. Airtable persistence uses one additive optional table; existing task records and template schedules are preserved. [Setup and constraints](docs/workflow-settings.md).
 - Verified NMU logo/site colors, clearer navigation, readable controls and keyboard focus. [Asset provenance](docs/branding.md).
 
 ## Local setup
