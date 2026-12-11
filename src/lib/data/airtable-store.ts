@@ -21,6 +21,7 @@ import {
   type ProgramTemplate,
   type Project,
   type ProjectStatus,
+  type NewSiteInput,
   type Site,
   type Task,
   type TaskDraft,
@@ -135,6 +136,22 @@ export class AirtableStore implements DataStore {
       (await this.at.list(S.sites.table, { sort: [{ field: S.sites.fields.name }] })).map(toSite),
     );
     return structuredClone(sites);
+  }
+
+  async createSite(input: NewSiteInput): Promise<Site> {
+    const f = S.sites.fields;
+    const [record] = await this.at.create(S.sites.table, [
+      {
+        [f.name]: input.name,
+        [f.location]: input.location,
+        ...(input.partnerOrganization ? { [f.partnerOrganization]: input.partnerOrganization } : {}),
+        ...(input.siteType ? { [f.siteType]: input.siteType } : {}),
+      },
+    ]);
+    // So the new site shows up in lists and dropdowns right away.
+    this.lookups.delete("sites");
+    this.lookups.delete(`names:${S.sites.table}`);
+    return toSite(record);
   }
 
   /**

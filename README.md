@@ -37,6 +37,7 @@ back end) and Owen Perenchio (testing and documentation).
 | **My Tasks** | A dashboard of each person's work: summary tiles, collapsible Overdue / Due in 7 days / In progress / Upcoming / Completed sections, plus search, filters and sorting. Admins can switch to **Everyone's tasks**. |
 | **Calendar** | Month and week views of task due dates and program dates, with the same filters and permissions as My Tasks. |
 | **Projects** | Every program with its progress and State/City filters. A project page lists its tasks by phase, with **Blocked** and **Overdue** labels. |
+| **Sites** | Admins add the partner locations where programs run, from **Projects → Sites** or the New Project form's "Add a new site" link. City and state are entered separately. New sites appear straight away in the New Project form and the State/City filters. |
 | **Edit a program** | Admins can add, edit, remove and reorder tasks in one program without changing its template or any other program. Admins can also delete a whole project. |
 | **Templates** | Reusable task lists. **Save as Template** turns a finished program into a new template. **Workflow settings** lets admins manage phases and deadline presets. |
 | **Google Calendar sync** (optional) | Each person can send their own task deadlines to their Google Calendar, with reminders and a weekly overdue summary. |
@@ -46,7 +47,7 @@ back end) and Owen Perenchio (testing and documentation).
 
 | Access level (set per person in Airtable) | Can |
 | --- | --- |
-| **Admin** | See and change every project and task; create, edit and delete projects; manage templates and workflow settings. |
+| **Admin** | See and change every project and task; create, edit and delete projects; manage sites; manage templates and workflow settings. |
 | **Staff** | See and update **only the tasks assigned to them**, and only the projects where they have a task. Sync their own calendar and export their own tasks. |
 | **Partner** | Nothing yet. External partner access is waiting on a decision from NMU. |
 

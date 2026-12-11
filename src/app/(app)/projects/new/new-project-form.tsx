@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Alert, Card, buttonPrimary, inputClass, labelClass } from "@/components/ui";
 import { describeRule, formatDisplayDate, isIsoDate } from "@/lib/domain/dates";
@@ -13,13 +14,17 @@ interface Props {
   staff: { id: string; name: string; jobTitle: string }[];
   /** Pre-selected template, e.g. from "Start a program from this template" */
   initialTemplateId?: string;
+  /** Pre-selected site, e.g. just added from the Sites page */
+  initialSiteId?: string;
+  /** Show the "Add a new site" link (Admins) */
+  canAddSites?: boolean;
 }
 
-export function NewProjectForm({ sites, templates, staff, initialTemplateId = "" }: Props) {
+export function NewProjectForm({ sites, templates, staff, initialTemplateId = "", initialSiteId = "", canAddSites = false }: Props) {
   const [state, action, pending] = useActionState<CreateProjectState, FormData>(createProject, {});
   // Controlled inputs, so values survive a failed submit (React resets uncontrolled forms after an action).
   const [name, setName] = useState("");
-  const [siteId, setSiteId] = useState("");
+  const [siteId, setSiteId] = useState(initialSiteId);
   const [templateId, setTemplateId] = useState(initialTemplateId);
   const [roleChoices, setRoleChoices] = useState<Record<string, string>>({});
   const [startDate, setStartDate] = useState("");
@@ -93,6 +98,17 @@ export function NewProjectForm({ sites, templates, staff, initialTemplateId = ""
               ))}
             </select>
             {siteId && <p className="mt-2 text-sm text-slate-600">City / location: {sites.find((s) => s.id === siteId)?.location || "Not recorded for this site"}</p>}
+            {canAddSites && (
+              <p className="mt-2 text-sm">
+                Site not listed?{" "}
+                <Link href="/projects/sites?from=new-project#add-site" className="font-semibold text-brand-700 hover:underline">
+                  Add a new site
+                </Link>
+                <span className="block text-slate-500">
+                  You&apos;ll come back with it selected; other fields here start over, so add it first.
+                </span>
+              </p>
+            )}
           </Field>
           <Field id="templateId" label="Program template" error={fe.templateId}>
             <select

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Alert, Card, PageHeader, ProgressBar, ProjectStatusBadge, Badge, buttonPrimary } from "@/components/ui";
+import { Alert, Card, PageHeader, ProgressBar, ProjectStatusBadge, Badge, buttonPrimary, buttonSecondary } from "@/components/ui";
 import { requireUser } from "@/lib/auth/current-user";
 import { ACCESS_SUMMARY, can, canViewProject, canViewTask } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
@@ -47,11 +47,18 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
         title="Projects"
         description={`${seesAll ? "Every program launch." : "Program launches where you have tasks."} You are signed in as ${user.accessLevel}: ${ACCESS_SUMMARY[user.accessLevel]}`}
         actions={
-          can(user, "project.create") && (
-            <Link href="/projects/new" className={buttonPrimary}>
-              New project
-            </Link>
-          )
+          <>
+            {can(user, "admin.manage") && (
+              <Link href="/projects/sites" className={buttonSecondary}>
+                Sites
+              </Link>
+            )}
+            {can(user, "project.create") && (
+              <Link href="/projects/new" className={buttonPrimary}>
+                New project
+              </Link>
+            )}
+          </>
         }
       />
       {deleted === "1" && (

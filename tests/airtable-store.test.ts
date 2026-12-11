@@ -82,6 +82,13 @@ describe("AirtableStore", () => {
     expect(project.status).toBe("Planning");
   });
 
+  it("creates a site and shows it in the (cached) site list straight away", async () => {
+    expect((await store.listSites()).map((s) => s.name)).toEqual(["Sample University Pool"]); // now cached
+    const site = await store.createSite({ name: "Lakeside Pool", location: "Tacoma, WA", partnerOrganization: "", siteType: "YMCA" });
+    expect(site).toMatchObject({ name: "Lakeside Pool", location: "Tacoma, WA", siteType: "YMCA", partnerOrganization: "" });
+    expect((await store.listSites()).map((s) => s.name).sort()).toEqual(["Lakeside Pool", "Sample University Pool"]);
+  });
+
   it("deletes a project's tasks (in batches of 10) before the project itself", async () => {
     const template = (await store.getTemplate(ids.big))!;
     const { drafts } = generateTaskDrafts({ steps: template.steps, startDate: "2027-06-14", endDate: "2027-06-18" });
