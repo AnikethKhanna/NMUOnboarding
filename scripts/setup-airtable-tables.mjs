@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Add the app's tables and fields to an Airtable TEST base, next to whatever
- * tables are already there (option A in docs/airtable-schema.md).
+ * tables are already there (see docs/airtable.md).
  *
  *   npm run airtable:setup              # preview only: lists what it would do
  *   npm run airtable:setup -- --apply   # actually create tables/fields

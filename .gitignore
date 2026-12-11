@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# Written by `npm run airtable:inspect`; describes a private Airtable base and changes on every run
+docs/airtable-schema.generated.md

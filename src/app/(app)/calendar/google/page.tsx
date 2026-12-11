@@ -68,7 +68,7 @@ export default async function CalendarSettingsPage({ searchParams }: PageProps<"
         {header}
         <Alert tone="warning">
           Google Calendar sync isn&apos;t set up on this server yet.
-          {can(user, "admin.manage") ? <> Missing settings: {blocker}. See docs/google-calendar.md.</> : " Ask an administrator."}
+          {can(user, "admin.manage") ? <> Missing settings: {blocker}. See docs/google.md.</> : " Ask an administrator."}
         </Alert>
       </>
     );

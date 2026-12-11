@@ -447,7 +447,7 @@ export class AirtableStore implements DataStore {
     } catch (err) {
       if (err instanceof AirtableError && (err.status === 404 || err.status === 403))
         throw new StorageNotReadyError(
-          `The Airtable table "${S.calendarConnections.table}" is missing or not accessible. See docs/google-calendar.md.`,
+          `The Airtable table "${S.calendarConnections.table}" is missing or not accessible. See docs/airtable.md.`,
         );
       throw err;
     }

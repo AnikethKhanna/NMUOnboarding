@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Verified website palette; see docs/branding.md. 50 is a UI tint, not a claimed brand standard. */
+  /* Verified website palette; see docs/how-it-works.md. 50 is a UI tint, not a claimed brand standard. */
   --color-brand-50: #f0f9fe;
   --color-brand-100: #bce9fa;
   --color-brand-600: #373b60;
