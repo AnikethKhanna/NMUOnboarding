@@ -281,6 +281,11 @@ New vulnerabilities would go unnoticed, because nothing checks.
 3. **Dependabot**
    ([`.github/dependabot.yml`](../.github/dependabot.yml)) opens weekly pull
    requests for npm and GitHub Actions updates, including security fixes.
+   Next.js and React packages are grouped into one pull request, because
+   React refuses to run when `react` and `react-dom` versions differ.
+   Unsupported major jumps (TypeScript, Node type definitions) are skipped
+   until the rest of the toolchain supports them. **Merge a Dependabot pull
+   request only when its CI check is green.**
 
 **Recommendations.** Turn on **Dependabot alerts** and **secret scanning** in
 GitHub (Settings → Code security). Review Dependabot pull requests rather than

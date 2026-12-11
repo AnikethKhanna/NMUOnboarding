@@ -1,5 +1,6 @@
 # Weekly pull requests for dependency and GitHub Actions updates, including
 # security fixes (OWASP A03 Software Supply Chain Failures).
+# Each pull request runs CI; merge it only when CI is green.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,8 +9,28 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # These must always move together: React refuses to run if "react" and
+      # "react-dom" differ, and eslint-config-next must match the Next.js version.
+      # (A package joins the first group that matches it, so this one comes first.)
+      framework:
+        patterns:
+          - "next"
+          - "react"
+          - "react-dom"
+          - "eslint-config-next"
+          - "@types/react"
+          - "@types/react-dom"
       dev-tools:
         dependency-type: development
+    ignore:
+      # Major TypeScript upgrades wait until eslint-config-next supports them
+      # (16.5.1 requires TypeScript below 6.1). Security updates still arrive.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # Node type definitions should match the Node version the app runs on (22).
+      # Move this up only when Vercel and CI move to a newer Node major.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
