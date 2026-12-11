@@ -14,7 +14,7 @@
     "airtable:setup": "node --no-warnings --env-file-if-exists=.env.local scripts/setup-airtable-tables.mjs"
   },
   "dependencies": {
-    "next": "16.4.5",
+    "next": "16.5.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "^0.0.1"
