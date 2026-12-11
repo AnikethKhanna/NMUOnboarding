@@ -25,6 +25,7 @@ back end) and Owen Perenchio (testing and documentation).
 6. [Running it on your own computer](#6-running-it-on-your-own-computer)
 7. [Known limitations and next steps](#known-limitations-and-next-steps)
 8. [More documentation](#more-documentation)
+9. [Security summary](#security-summary)
 
 ---
 
@@ -79,8 +80,9 @@ runtime packages: `next`, `react`, `react-dom` and `server-only`.
   [`src/app/`](src/app/). The signed-in pages are under `src/app/(app)/`:
   `my-tasks`, `calendar`, `projects`, `templates`.
 - **Tailwind CSS 4** for styling. Shared buttons, cards and badges are in
-  [`src/components/ui.tsx`](src/components/ui.tsx). NMU's logo and colors are
-  described in [`docs/branding.md`](docs/branding.md).
+  [`src/components/ui.tsx`](src/components/ui.tsx). NMU's logo, colors and
+  accessibility choices are described in
+  [`docs/how-it-works.md`](docs/how-it-works.md#branding-and-accessibility).
 - Pages are rendered on the server. Only small interactive pieces (forms,
   dropdowns that save instantly) run in the browser. Filters are kept in the
   page address, so a filtered view can be bookmarked.
@@ -126,9 +128,9 @@ server-side token.
   stays under Airtable's per-base rate limit, writes in batches of 10, and
   retries when Airtable is busy.
 - Creating a program **copies** template steps into Tasks, so editing a
-  template never changes past programs. Full details are in
-  [`docs/airtable-schema.md`](docs/airtable-schema.md) and
-  [`docs/task-generation.md`](docs/task-generation.md).
+  template never changes past programs. Every table and field is listed in
+  [`docs/airtable.md`](docs/airtable.md); how tasks and due dates are generated
+  is in [`docs/how-it-works.md`](docs/how-it-works.md).
 
 ### Automations
 
@@ -140,7 +142,7 @@ server-side token.
 
 Everything else happens when someone clicks something. There are no other
 scheduled jobs, background workers or email services. See
-[`docs/google-calendar.md`](docs/google-calendar.md).
+[`docs/google.md`](docs/google.md#google-calendar-sync).
 
 ### Code map
 
@@ -176,8 +178,8 @@ npm test
 npm run build
 ```
 
-There are 284 automated tests across 23 files. They run against **fake**
-Airtable and Google APIs, so they need no accounts. They cover permissions,
+The automated tests run against **fake** Airtable and Google APIs, so they need
+no accounts. CI runs all four checks on every push and pull request. They cover permissions,
 due-date rules, task generation, program editing, the dashboard, calendar sync
 and export.
 
@@ -450,7 +452,7 @@ In <https://console.cloud.google.com>, signed in with the NMU admin account:
    - If NMU isn't on Workspace, choose **External**. Plain sign-in works
      straight away, but the **Calendar** feature then needs Google's app
      verification before most staff can use it. That can take weeks; see
-     [`docs/google-calendar.md`](docs/google-calendar.md).
+     [`docs/google.md`](docs/google.md#handing-over-to-nmu).
 3. **Create the OAuth client.** Go to **APIs & Services → Credentials → Create
    credentials → OAuth client ID → Web application**. Under **Authorized
    redirect URIs**, add these exactly, using your address from step 5:
@@ -503,9 +505,8 @@ Do this on the live site, as yourself (Admin), then as one Staff member:
       in your Drive.
 - [ ] Delete the test program (**Delete project**) when done.
 
-If something fails, check the troubleshooting tables in
-[`docs/google-calendar.md`](docs/google-calendar.md) and
-[`docs/google-sheets-export.md`](docs/google-sheets-export.md). The most common
+If something fails, check the troubleshooting table in
+[`docs/google.md`](docs/google.md#troubleshooting). The most common
 cause is a redirect URI that doesn't match exactly (`https`, no trailing `/`,
 the same domain as `APP_URL`).
 
@@ -587,7 +588,7 @@ restarts.
 | Command | What it does |
 | --- | --- |
 | `npm run airtable:setup` | Preview, or with `-- --apply`, add the app's tables and fields to a base (additive only) |
-| `npm run airtable:inspect` | Read-only check that the base matches `schema.ts`; writes `docs/airtable-schema.generated.md` |
+| `npm run airtable:inspect` | Read-only check that the base matches `schema.ts`; also writes a listing of the base to `docs/airtable-schema.generated.md` (git-ignored) |
 | `npm run sample:import` | Rebuild the sample template after editing `data/sample-template-program-tasks.csv` |
 
 ---
@@ -597,13 +598,14 @@ restarts.
 - **Not yet verified with NMU's own accounts.** Everything was tested with
   automated tests (fake Airtable and Google), the local sample-data mode, and
   student test accounts. Step 7 above is the live check.
-- **Microsoft 365 or Google?** Calendar sync and Sheets export only work with
-  Google accounts. If NMU staff use Outlook, those features need a different
-  integration.
 - **Hosting and Airtable plan limits** must be checked against NMU's expected
   usage (see [Before you start](#before-you-start)).
-- **Template steps** are edited in Airtable; there is no in-app template step
-  editor yet. Programs themselves are fully editable in the app.
+- **Template steps, task notes and task document links** are edited in
+  Airtable; the app has no editor for them yet. Programs' tasks themselves are
+  fully editable in the app.
+- **Changing a program's dates** doesn't recalculate its task deadlines; tasks
+  are re-dated one at a time. A review-and-confirm flow is designed but not
+  built (see [`docs/how-it-works.md`](docs/how-it-works.md#not-built-yet)).
 - **Partner access** is turned off until NMU decides what partners may see.
 - **No email notifications**, by design: reminders go to Google Calendar
   instead, as the sponsor asked.
@@ -612,15 +614,13 @@ restarts.
 
 ## More documentation
 
+This README is the starting point. Everything else is in four documents:
+
 | Document | Covers |
 | --- | --- |
-| [`docs/architecture.md`](docs/architecture.md) | Original architecture plan, development phases, team split |
-| [`docs/airtable-schema.md`](docs/airtable-schema.md) | Every Airtable table and field, and how programs relate to templates |
-| [`docs/task-generation.md`](docs/task-generation.md) | How due dates and tasks are generated from templates |
-| [`docs/google-calendar.md`](docs/google-calendar.md) | Calendar sync: setup, security, handoff checklist, troubleshooting |
-| [`docs/google-sheets-export.md`](docs/google-sheets-export.md) | Sheets and CSV export: setup and troubleshooting |
-| [`docs/workflow-settings.md`](docs/workflow-settings.md) | Admin-configurable phases and deadline presets |
-| [`docs/branding.md`](docs/branding.md) | NMU logo, colors and accessibility choices |
+| [`docs/airtable.md`](docs/airtable.md) | Every Airtable table and field, how the app's tables sit next to NMU's, and the rules the data follows |
+| [`docs/how-it-works.md`](docs/how-it-works.md) | Task generation, programs vs. templates, workflow settings, what's not built yet, branding and accessibility |
+| [`docs/google.md`](docs/google.md) | Google sign-in, Calendar sync and Sheets export: behavior, local testing, handover to NMU, troubleshooting |
 | [`docs/security-owasp-top-10.md`](docs/security-owasp-top-10.md) | OWASP Top 10 security review, fixes and deployment security checklist |
 
 ## Security summary

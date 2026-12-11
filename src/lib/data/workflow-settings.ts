@@ -14,7 +14,7 @@ export async function loadWorkflowSettings(store: DataStore) {
     const config = structuredClone(DEFAULT_WORKFLOW);
     return { config, revision: workflowRevision(config), writable: false,
       warning: error instanceof StorageNotReadyError
-        ? "Workflow settings storage is not available. Existing defaults remain in use. Ask the base owner to set up Workflow Settings in Airtable (docs/workflow-settings.md)."
+        ? "Workflow settings storage is not available. Existing defaults remain in use. Ask the base owner to set up Workflow Settings in Airtable (docs/airtable.md)."
         : "Stored workflow settings need repair. Existing defaults remain in use; no saved settings have been overwritten." };
   }
 }

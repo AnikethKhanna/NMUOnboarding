@@ -6,7 +6,7 @@
  *
  * Needs AIRTABLE_TOKEN (with the schema.bases:read scope) and AIRTABLE_BASE_ID
  * in .env.local. READ-ONLY: it never changes the base. It writes
- * docs/airtable-schema.generated.md (table/field names and types only,
+ * docs/airtable-schema.generated.md (git-ignored; table/field names and types only,
  * no record data) and prints any mismatches with the app's mapping.
  */
 import { writeFileSync } from "node:fs";
@@ -63,7 +63,7 @@ const warnings = [];
 for (const [key, spec] of Object.entries(AIRTABLE_SCHEMA)) {
   const table = byName.get(spec.table);
   if (!table) {
-    if (OPTIONAL_TABLES.has(key)) warnings.push(`Missing table "${spec.table}" (schema.ts → ${key}.table): optional; see docs/google-calendar.md or docs/workflow-settings.md`);
+    if (OPTIONAL_TABLES.has(key)) warnings.push(`Missing table "${spec.table}" (schema.ts → ${key}.table): optional; see docs/airtable.md`);
     else problems.push(`Missing table "${spec.table}" (schema.ts → ${key}.table)`);
     continue;
   }
