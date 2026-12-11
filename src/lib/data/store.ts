@@ -2,16 +2,17 @@ import type { WorkflowConfig } from "@/lib/domain/workflow";
 import type {
   CalendarConnection,
   NewProjectInput,
+  NewSiteInput,
   NewTaskInput,
   NewTemplateInput,
-  StepDraft,
-  TaskEdit,
   ProgramTemplate,
   Project,
   ProjectStatus,
   Site,
+  StepDraft,
   Task,
   TaskDraft,
+  TaskEdit,
   TaskStatus,
   User,
 } from "@/lib/domain/types";
@@ -37,6 +38,7 @@ export interface DataStore {
   listUsers(): Promise<User[]>;
 
   listSites(): Promise<Site[]>;
+  createSite(input: NewSiteInput): Promise<Site>;
   listTemplates(opts?: { activeOnly?: boolean }): Promise<ProgramTemplate[]>;
   getTemplate(id: string): Promise<ProgramTemplate | null>;
 

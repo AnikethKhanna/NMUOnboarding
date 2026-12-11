@@ -38,7 +38,7 @@ Airtable as the data store, hosted on Vercel.
   [docs/google-calendar.md](docs/google-calendar.md), which also has the
   **handoff checklist** for moving the Google Cloud project, secrets and
   hosting to NMU-owned accounts, and a troubleshooting table.
-- **Projects**, with overall progress and State/City filters. Admins can **Delete project** from a project's page: after an "Are you sure?" prompt it permanently deletes the project and all its tasks from Airtable (and removes their synced Google Calendar events).
+- **Projects**, with overall progress and State/City filters. Admins add partner sites from **Projects → Sites** (city and state are entered separately and saved as "City, ST"), or from the New Project form's "Add a new site" link. Admins can **Delete project** from a project's page: after an "Are you sure?" prompt it permanently deletes the project and all its tasks from Airtable (and removes their synced Google Calendar events).
 - **Flexible programs:** admins can add, edit, remove and reorder tasks in one
   program without changing its template or other programs. **Save as
   Template** turns a program into a new reusable template. The **Templates**

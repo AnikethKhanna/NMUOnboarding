@@ -32,6 +32,13 @@ export function stateCode(text: string): string {
   return CODE_BY_NAME.get(t.toLowerCase()) ?? "";
 }
 
+/** Every state (plus DC and Puerto Rico), by name, for a State dropdown. */
+export function allStates(): { code: string; name: string }[] {
+  return Object.entries(STATES)
+    .map(([code, name]) => ({ code, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function stateName(code: string): string {
   return STATES[code] ?? code;
 }

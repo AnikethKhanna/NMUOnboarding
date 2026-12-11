@@ -19,6 +19,7 @@ import type {
   ProgramTemplate,
   Project,
   ProjectStatus,
+  NewSiteInput,
   Site,
   Task,
   TaskDraft,
@@ -86,6 +87,12 @@ export class MemoryStore implements DataStore {
   }
   async listSites() {
     return structuredClone(this.s.sites);
+  }
+  async createSite(input: NewSiteInput): Promise<Site> {
+    const site: Site = { id: this.id("site"), ...input };
+    this.s.sites.push(site);
+    this.s.sites.sort((a, b) => a.name.localeCompare(b.name));
+    return structuredClone(site);
   }
   async listTemplates(opts: { activeOnly?: boolean } = {}) {
     return structuredClone(this.s.templates.filter((t) => !opts.activeOnly || t.active));

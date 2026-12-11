@@ -107,6 +107,18 @@ export interface Task {
   completedAt: string | null;
 }
 
+/** Options of the Sites table's "Site Type" single select in Airtable. */
+export const SITE_TYPES = ["University", "YMCA", "Other"] as const;
+
+export interface NewSiteInput {
+  name: string;
+  /** "City, ST", the format the State/City filters read */
+  location: string;
+  partnerOrganization: string;
+  /** One of SITE_TYPES, or "" for none */
+  siteType: string;
+}
+
 export interface NewProjectInput {
   name: string;
   siteId: string;

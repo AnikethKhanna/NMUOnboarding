@@ -13,7 +13,7 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/proje
     return <Alert tone="error">Only administrators can create projects.</Alert>;
   }
   const store = getStore();
-  const { template } = await searchParams;
+  const { template, site } = await searchParams;
   const [sites, templates, users] = await Promise.all([
     store.listSites(),
     store.listTemplates({ activeOnly: true }),
@@ -34,6 +34,8 @@ export default async function NewProjectPage({ searchParams }: PageProps<"/proje
         sites={sites.map((s) => ({ id: s.id, name: s.name, location: s.location }))}
         templates={templates}
         initialTemplateId={templates.some((t) => t.id === template) ? (template as string) : ""}
+        initialSiteId={sites.some((s) => s.id === site) ? (site as string) : ""}
+        canAddSites={can(user, "admin.manage")}
         staff={staff}
       />
     </>
