@@ -9,6 +9,7 @@ import { getStore } from "@/lib/data";
 import { isIsoDate } from "@/lib/domain/dates";
 import { generateTaskDrafts, rolesForSteps } from "@/lib/domain/generate-tasks";
 import { TASK_STATUSES, type TaskStatus } from "@/lib/domain/types";
+import { logSecurityEvent } from "@/lib/security/audit-log";
 
 export interface CreateProjectState {
   error?: string;
@@ -113,7 +114,10 @@ export async function updateTaskStatus(_prev: TaskUpdateState, formData: FormDat
     const store = getStore();
     const task = await store.getTask(taskId);
     const project = task?.projectId ? await store.getProject(task.projectId) : null;
-    if (!task || !project || !canUpdateTask(user, project, task)) return { error: "You don't have permission to update this task." };
+    if (!task || !project || !canUpdateTask(user, project, task)) {
+      logSecurityEvent("authz.denied", { userId: user.id, permission: "task.update", target: taskId });
+      return { error: "You don't have permission to update this task." };
+    }
 
     await store.updateTask(task.id, { status });
     queueCalendarSync(task.assigneeIds); // done tasks leave the calendar; reopened ones come back
@@ -147,6 +151,7 @@ export async function deleteProject(_prev: DeleteProjectState, formData: FormDat
     // Everyone assigned a task here gets their Google Calendar event removed.
     const assignees = (await store.getTasksByIds(project.taskIds)).flatMap((t) => t.assigneeIds);
     await store.deleteProject(project.id);
+    logSecurityEvent("admin.project_deleted", { userId: user.id, target: project.id });
     invalidateUserCache(); // cached users still list the deleted tasks and project
     queueCalendarSync(assignees);
   } catch (err) {

@@ -1,0 +1,38 @@
+# Runs on every push and pull request (OWASP A03 Supply Chain / A08 Integrity).
+# A pull request should only be merged when this passes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: this workflow only needs to read the code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Installs exactly what package-lock.json lists (fails if it doesn't match package.json).
+      - run: npm ci
+      # Fails on any known high or critical vulnerability in our dependencies.
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Build without real secrets; the app reads them only at runtime.
+      - run: npm run build

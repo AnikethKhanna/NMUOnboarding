@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthorizationError, requirePermission } from "@/lib/auth/current-user";
 import { getStore } from "@/lib/data";
 import { validateSite, type SiteFieldErrors } from "@/lib/domain/site";
+import { logSecurityEvent } from "@/lib/security/audit-log";
 
 export interface SiteFormState {
   error?: string;
@@ -17,7 +18,7 @@ export async function createSite(_prev: SiteFormState, formData: FormData): Prom
   const fromNewProject = field("from") === "new-project";
   let siteId: string;
   try {
-    await requirePermission("admin.manage");
+    const user = await requirePermission("admin.manage");
     const store = getStore();
     const existing = await store.listSites();
     const result = validateSite(
@@ -32,6 +33,7 @@ export async function createSite(_prev: SiteFormState, formData: FormData): Prom
     );
     if (result.fieldErrors) return { fieldErrors: result.fieldErrors };
     siteId = (await store.createSite(result.input)).id;
+    logSecurityEvent("admin.site_created", { userId: user.id, target: siteId });
   } catch (err) {
     if (err instanceof AuthorizationError) return { error: err.message };
     console.error("createSite failed:", err instanceof Error ? err.message : "unknown error");

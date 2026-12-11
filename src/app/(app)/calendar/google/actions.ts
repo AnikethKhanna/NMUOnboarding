@@ -18,6 +18,7 @@ import {
 } from "@/lib/domain/calendar-sync";
 import { OVERDUE_REMINDER_MODES, type OverdueReminderMode } from "@/lib/domain/types";
 import { decryptToken } from "@/lib/google/token-crypto";
+import { logSecurityEvent } from "@/lib/security/audit-log";
 
 /**
  * Calendar settings. Every action acts ONLY on the signed-in person's own
@@ -117,6 +118,7 @@ export async function disconnectCalendar(formData: FormData): Promise<void> {
   if (refreshToken) await deps.oauth.revoke(refreshToken).catch(() => {});
   await deps.store.deleteCalendarConnection(user.id);
   forgetAccessToken(user.id);
+  logSecurityEvent("integration.calendar_disconnected", { userId: user.id });
   revalidatePath(PAGE);
   redirect(`${PAGE}?disconnected=1${warning}`);
 }

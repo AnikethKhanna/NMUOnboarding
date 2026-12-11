@@ -1,6 +1,6 @@
 import { NextResponse, after, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { CALENDAR_OAUTH_PATH, CALENDAR_OAUTH_STATE_COOKIE } from "@/lib/auth/oauth";
+import { CALENDAR_OAUTH_PATH, CALENDAR_OAUTH_STATE_COOKIE, decodeOAuthCookie } from "@/lib/auth/oauth";
 import { can } from "@/lib/auth/permissions";
 import { getAppUrl, getGoogleOAuthConfig } from "@/lib/config";
 import { getStore } from "@/lib/data";
@@ -9,6 +9,8 @@ import { rememberAccessToken, syncUserCalendar } from "@/lib/calendar-sync/sync-
 import { DEFAULT_CALENDAR_SETTINGS } from "@/lib/domain/calendar-sync";
 import { CALENDAR_SCOPES, GoogleOAuth } from "@/lib/google/google-api";
 import { encryptToken } from "@/lib/google/token-crypto";
+import { logSecurityEvent } from "@/lib/security/audit-log";
+import { safeEqual } from "@/lib/security/pkce";
 
 /**
  * Step 2 of "Connect Google Calendar": exchange the code (server to server),
@@ -31,16 +33,21 @@ export async function GET(request: NextRequest) {
 
   const params = request.nextUrl.searchParams;
   if (params.get("error")) return done("error=denied"); // e.g. the person pressed Cancel
-  const [expectedState, stateUserId] = (request.cookies.get(CALENDAR_OAUTH_STATE_COOKIE)?.value ?? "").split(".");
+  const [expectedState, stateUserId, verifier] = decodeOAuthCookie(
+    request.cookies.get(CALENDAR_OAUTH_STATE_COOKIE)?.value,
+    3,
+  );
   const code = params.get("code");
-  if (!code || !expectedState || params.get("state") !== expectedState || stateUserId !== user.id)
+  if (!code || !safeEqual(params.get("state"), expectedState) || stateUserId !== user.id || !verifier) {
+    logSecurityEvent("auth.sign_in_failed", { method: "google-calendar", reason: "bad_state", userId: user.id });
     return done("error=failed");
+  }
 
   const origin = getAppUrl() ?? request.nextUrl.origin;
   const oauth = new GoogleOAuth({ clientId: google.clientId, clientSecret: google.clientSecret });
   let tokens;
   try {
-    tokens = await oauth.exchangeCode(code, `${origin}${CALENDAR_OAUTH_PATH}/callback`);
+    tokens = await oauth.exchangeCode(code, `${origin}${CALENDAR_OAUTH_PATH}/callback`, verifier);
   } catch {
     return done("error=failed");
   }
@@ -56,8 +63,13 @@ export async function GET(request: NextRequest) {
   // Which Google account this is (ID token from Google's token endpoint over TLS).
   let email = "";
   try {
-    const claims = JSON.parse(Buffer.from((tokens.id_token ?? "").split(".")[1] ?? "", "base64url").toString("utf8")) as {
-      aud?: string; email?: string; email_verified?: boolean; hd?: string;
+    const claims = JSON.parse(
+      Buffer.from((tokens.id_token ?? "").split(".")[1] ?? "", "base64url").toString("utf8"),
+    ) as {
+      aud?: string;
+      email?: string;
+      email_verified?: boolean;
+      hd?: string;
     };
     if (claims.aud === google.clientId && claims.email_verified) email = claims.email ?? "";
     if (google.allowedDomain && claims.hd !== google.allowedDomain) {
@@ -92,6 +104,7 @@ export async function GET(request: NextRequest) {
     await oauth.revoke(tokens.refresh_token).catch(() => {});
     return done("error=storage");
   }
+  logSecurityEvent("integration.calendar_connected", { userId: user.id });
   rememberAccessToken(user.id, tokens.access_token, tokens.expires_in);
   after(() => syncUserCalendar(user.id, deps).catch(() => {}));
   return done("connected=1");

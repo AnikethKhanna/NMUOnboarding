@@ -1,0 +1,16 @@
+# Weekly pull requests for dependency and GitHub Actions updates, including
+# security fixes (OWASP A03 Software Supply Chain Failures).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

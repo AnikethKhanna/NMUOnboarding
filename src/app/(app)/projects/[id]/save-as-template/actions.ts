@@ -7,6 +7,7 @@ import { canViewProject } from "@/lib/auth/permissions";
 import { getStore } from "@/lib/data";
 import { formatDisplayDate } from "@/lib/domain/dates";
 import { buildTemplateFromProject } from "@/lib/domain/template-from-project";
+import { logSecurityEvent } from "@/lib/security/audit-log";
 
 export interface SaveTemplateState {
   error?: string;
@@ -65,6 +66,7 @@ export async function saveProgramAsTemplate(_prev: SaveTemplateState, formData: 
       steps,
     );
     templateId = template.id;
+    logSecurityEvent("admin.template_created", { userId: user.id, target: template.id });
   } catch (err) {
     if (err instanceof AuthorizationError) return { error: err.message };
     console.error("saveProgramAsTemplate failed:", err instanceof Error ? err.message : "unknown error");

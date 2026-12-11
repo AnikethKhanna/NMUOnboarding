@@ -176,7 +176,7 @@ npm test
 npm run build
 ```
 
-There are 256 automated tests across 21 files. They run against **fake**
+There are 284 automated tests across 23 files. They run against **fake**
 Airtable and Google APIs, so they need no accounts. They cover permissions,
 due-date rules, task generation, program editing, the dashboard, calendar sync
 and export.
@@ -550,7 +550,7 @@ Set these in **Vercel → Project → Settings → Environment Variables** (and 
 | `CRON_SECRET` | For Calendar sync | Random, 16+ characters (step 4). Vercel sends it to the daily job automatically. |
 | `DEMO_PASSWORD` | Optional | Turns on shared-password **demo accounts**: Users rows whose email ends in `@example.com`. Must be 16+ characters. Demo accounts can't use Google features. Delete the variable to turn them off. |
 | `DATA_BACKEND` | Leave unset | Defaults to `airtable`. `memory` is a local-only sample-data mode and is refused in production. |
-| `ALLOW_DEV_SIGN_IN` | **Never set in production** | Local-only password-free sign-in. The app ignores it on production deployments. |
+| `ALLOW_DEV_SIGN_IN` | **Never set on Vercel** | Password-free sign-in for a developer's own computer. Works only with `npm run dev`; the app ignores it on every deployment and production build. |
 | `APP_ENV` | Only if not on Vercel | Set to `production` when hosting somewhere other than Vercel. Vercel sets `VERCEL_ENV` itself. |
 
 ---
@@ -621,6 +621,7 @@ restarts.
 | [`docs/google-sheets-export.md`](docs/google-sheets-export.md) | Sheets and CSV export: setup and troubleshooting |
 | [`docs/workflow-settings.md`](docs/workflow-settings.md) | Admin-configurable phases and deadline presets |
 | [`docs/branding.md`](docs/branding.md) | NMU logo, colors and accessibility choices |
+| [`docs/security-owasp-top-10.md`](docs/security-owasp-top-10.md) | OWASP Top 10 security review, fixes and deployment security checklist |
 
 ## Security summary
 
@@ -632,3 +633,13 @@ restarts.
 - Google refresh tokens are encrypted (AES-256-GCM) before being stored.
   Google access uses the narrowest scopes that work.
 - The daily job's endpoint refuses requests without `CRON_SECRET`.
+- Every response carries security headers (HSTS, clickjacking protection and
+  others), and pages use a strict per-request Content Security Policy.
+- Google sign-in uses PKCE and a nonce. Sign-in attempts are rate-limited, and
+  security events are written to a structured log.
+- Every push and pull request runs CI (`.github/workflows/ci.yml`): dependency
+  audit, lint, typecheck, tests and build. Dependabot proposes updates weekly.
+
+**Full review:** [`docs/security-owasp-top-10.md`](docs/security-owasp-top-10.md)
+covers each OWASP Top 10 (2025) category: what was checked, what was found and
+fixed, the remaining risks, and a security checklist for NMU's deployment.

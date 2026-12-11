@@ -19,12 +19,19 @@ vi.mock("@/lib/config", () => ({
 vi.mock("@/lib/data", () => ({
   getStore: () => ({ getUserByEmail: async (email: string) => users.find((u) => u.email === email) ?? null }),
 }));
-vi.mock("@/lib/auth/current-user", () => ({ startSession: (id: string) => startSession(id), endSession: async () => {} }));
+vi.mock("@/lib/auth/current-user", () => ({
+  startSession: (id: string) => startSession(id),
+  endSession: async () => {},
+  getCurrentUser: async () => null,
+}));
+// The real helper reads request headers, which don't exist in a unit test.
+vi.mock("@/lib/security/client-ip", () => ({ clientIp: async () => "203.0.113.7", ipFromHeaders: () => "203.0.113.7" }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 
 import { demoSignIn } from "@/app/sign-in/actions";
 import { isDemoEmail } from "@/lib/auth/demo-accounts";
 import { can } from "@/lib/auth/permissions";
+import { signInLimiter } from "@/lib/security/rate-limit";
 
 const form = (email: string, password: string) => {
   const f = new FormData();
@@ -48,6 +55,7 @@ beforeEach(() => {
   config.demoPassword = PASSWORD;
   config.problems = [];
   startSession.mockClear();
+  signInLimiter.reset("demo:203.0.113.7");
 });
 afterEach(() => vi.useRealTimers());
 
@@ -82,6 +90,13 @@ describe("demo accounts", () => {
   it("refuses inactive demo accounts", async () => {
     const result = await attempt("user2@example.com", PASSWORD);
     expect(result.state?.error).toMatch(/isn't set up/);
+    expect(startSession).not.toHaveBeenCalled();
+  });
+
+  it("blocks an address after 10 attempts in 15 minutes, even with the right password (OWASP A07)", async () => {
+    for (let i = 0; i < 10; i++) expect((await attempt("user1@example.com", `guess-${i}`)).state?.error).toMatch(/password/);
+    const blocked = await attempt("user1@example.com", PASSWORD);
+    expect(blocked.state?.error).toMatch(/Too many sign-in attempts/);
     expect(startSession).not.toHaveBeenCalled();
   });
 

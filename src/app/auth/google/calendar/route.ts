@@ -1,10 +1,10 @@
-import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { CALENDAR_OAUTH_PATH, CALENDAR_OAUTH_STATE_COOKIE } from "@/lib/auth/oauth";
+import { CALENDAR_OAUTH_PATH, CALENDAR_OAUTH_STATE_COOKIE, encodeOAuthCookie } from "@/lib/auth/oauth";
 import { can } from "@/lib/auth/permissions";
 import { calendarSyncBlocker, getAppUrl, getGoogleOAuthConfig } from "@/lib/config";
 import { CALENDAR_SCOPES } from "@/lib/google/google-api";
+import { newPkceVerifier, pkceChallenge, randomToken } from "@/lib/security/pkce";
 
 /**
  * Step 1 of "Connect Google Calendar" (separate from sign-in, and optional).
@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
   const google = getGoogleOAuthConfig();
   if (!google || calendarSyncBlocker()) return NextResponse.redirect(`${settings}?error=not-configured`);
 
-  const state = randomBytes(24).toString("base64url");
+  const state = randomToken();
+  const verifier = newPkceVerifier(); // PKCE: a stolen code is useless without this
   const origin = getAppUrl() ?? request.nextUrl.origin;
   const params = new URLSearchParams({
     client_id: google.clientId,
@@ -27,6 +28,8 @@ export async function GET(request: NextRequest) {
     response_type: "code",
     scope: ["openid", "email", ...CALENDAR_SCOPES].join(" "),
     state,
+    code_challenge: pkceChallenge(verifier),
+    code_challenge_method: "S256",
     // offline + consent: Google returns a refresh token, so syncing works without the user present.
     access_type: "offline",
     prompt: "consent",
@@ -36,7 +39,7 @@ export async function GET(request: NextRequest) {
   if (google.allowedDomain) params.set("hd", google.allowedDomain);
 
   const res = NextResponse.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
-  res.cookies.set(CALENDAR_OAUTH_STATE_COOKIE, `${state}.${user.id}`, {
+  res.cookies.set(CALENDAR_OAUTH_STATE_COOKIE, encodeOAuthCookie([state, user.id, verifier]), {
     httpOnly: true,
     secure: request.nextUrl.protocol === "https:",
     sameSite: "lax",

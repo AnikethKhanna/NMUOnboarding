@@ -2,10 +2,13 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
-import { endSession, startSession } from "@/lib/auth/current-user";
+import { endSession, getCurrentUser, startSession } from "@/lib/auth/current-user";
 import { isDemoEmail } from "@/lib/auth/demo-accounts";
 import { configProblems, getDemoPassword, isDevSignInEnabled } from "@/lib/config";
 import { getStore } from "@/lib/data";
+import { logSecurityEvent } from "@/lib/security/audit-log";
+import { clientIp } from "@/lib/security/client-ip";
+import { signInLimiter } from "@/lib/security/rate-limit";
 
 export interface SignInState {
   error?: string;
@@ -22,6 +25,7 @@ export async function devSignIn(_prev: SignInState, formData: FormData): Promise
   if (!email) return { error: "Enter your email address." };
   const user = await getStore().getUserByEmail(email);
   if (!user || !user.active) return { error: "No active NMU account uses that email. Ask an administrator to add you." };
+  logSecurityEvent("auth.sign_in", { method: "dev", userId: user.id });
   await startSession(user.id);
   redirect("/my-tasks");
 }
@@ -34,15 +38,24 @@ export async function devSignIn(_prev: SignInState, formData: FormData): Promise
 export async function demoSignIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const expected = getDemoPassword();
   if (!expected || configProblems().length > 0) return { error: "Demo accounts are turned off." };
+  const ip = await clientIp();
+  const limit = signInLimiter.hit(`demo:${ip}`);
+  if (!limit.allowed) {
+    logSecurityEvent("auth.rate_limited", { method: "demo", ip });
+    return { error: `Too many sign-in attempts. Try again in ${Math.ceil(limit.retryAfterSeconds / 60)} minutes.` };
+  }
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (!isDemoEmail(email) || !passwordMatches(password, expected)) {
-    // There's no lockout, so slow down guessing.
+    logSecurityEvent("auth.sign_in_failed", { method: "demo", reason: "bad_password", ip });
+    // Also slow down each guess.
     await new Promise((resolve) => setTimeout(resolve, FAILED_DEMO_DELAY_MS));
     return { error: "That demo password isn't right." };
   }
   const user = await getStore().getUserByEmail(email);
   if (!user || !user.active) return { error: "That demo account isn't set up. Ask an administrator." };
+  signInLimiter.reset(`demo:${ip}`);
+  logSecurityEvent("auth.sign_in", { method: "demo", userId: user.id, ip });
   await startSession(user.id);
   redirect("/my-tasks");
 }
@@ -57,6 +70,8 @@ function passwordMatches(given: string, expected: string): boolean {
 }
 
 export async function signOut() {
+  const user = await getCurrentUser().catch(() => null);
+  logSecurityEvent("auth.sign_out", { userId: user?.id });
   await endSession();
   redirect("/sign-in");
 }

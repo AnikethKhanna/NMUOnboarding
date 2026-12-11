@@ -56,6 +56,10 @@ export function getSessionSecret(): string {
  */
 export function devSignInBlocker(): string | null {
   if (isProductionDeployment()) return "it is never allowed in production (VERCEL_ENV or APP_ENV is set to production)";
+  // Password-free sign-in must only ever run on a developer's own computer (`npm run dev`),
+  // never on a deployed preview or production build, even if the variable is set there by mistake.
+  if (process.env.NODE_ENV !== "development") return "it only works with the local development server (npm run dev)";
+  if (read("VERCEL")) return "it is never allowed on a Vercel deployment";
   const value = read("ALLOW_DEV_SIGN_IN");
   if (value === undefined) return "ALLOW_DEV_SIGN_IN is not set";
   if (!["true", "1", "yes"].includes(value.toLowerCase().replace(/^["']|["']$/g, "")))

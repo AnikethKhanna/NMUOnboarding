@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getSessionSecret, isProductionDeployment } from "@/lib/config";
 import { getStore } from "@/lib/data";
 import type { User } from "@/lib/domain/types";
+import { logSecurityEvent } from "@/lib/security/audit-log";
 import { can, type Permission } from "./permissions";
 import { createSessionToken, verifySessionToken } from "./session-token";
 
@@ -27,6 +28,9 @@ export async function getCurrentUser(): Promise<User | null> {
   } else {
     user = await getStore().getUser(session.uid);
     userCache.set(session.uid, { user, at: Date.now() });
+    // A valid cookie for someone deleted or deactivated: refuse it (logged once per cache refresh).
+    if (!user || !user.active)
+      logSecurityEvent("auth.session_rejected", { userId: session.uid, reason: user ? "inactive_user" : "unknown_user" });
   }
   return user && user.active ? user : null;
 }
@@ -49,7 +53,10 @@ export class AuthorizationError extends Error {
 export async function requirePermission(permission: Permission): Promise<User> {
   const user = await getCurrentUser();
   if (!user) throw new AuthorizationError("Please sign in again.");
-  if (!can(user, permission)) throw new AuthorizationError();
+  if (!can(user, permission)) {
+    logSecurityEvent("authz.denied", { userId: user.id, permission });
+    throw new AuthorizationError();
+  }
   return user;
 }
 

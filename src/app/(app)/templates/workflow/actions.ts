@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { getStore } from "@/lib/data";
 import { saveWorkflowSettings } from "@/lib/data/workflow-settings";
 import { WorkflowValidationError } from "@/lib/domain/workflow";
+import { logSecurityEvent } from "@/lib/security/audit-log";
 export interface WorkflowState { error?: string; success?: string; revision?: string }
 export async function updateWorkflow(_previous: WorkflowState, form: FormData): Promise<WorkflowState> {
   try {
@@ -14,6 +15,7 @@ export async function updateWorkflow(_previous: WorkflowState, form: FormData): 
     let input: unknown;
     try { input = JSON.parse(raw); } catch { return { error: "Invalid configuration. Reload and try again." }; }
     const result = await saveWorkflowSettings(getStore(), current, input, String(form.get("revision") ?? ""));
+    logSecurityEvent("admin.workflow_updated", { userId: current?.id });
     revalidatePath("/templates/workflow");
     revalidatePath("/projects", "layout");
     return { success: "Workflow settings saved. Existing task dates and labels are unchanged.", revision: result.revision };
