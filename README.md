@@ -315,11 +315,11 @@ Airtable tables and generate secret keys.
    `YOUR-ORG` with NMU's GitHub name:
 
    ```bash
-   git clone https://github.com/YOUR-ORG/PearlsUncsRepo.git
+   git clone https://github.com/YOUR-ORG/NMUOnboarding.git
    ```
 
    ```bash
-   cd PearlsUncsRepo
+   cd NMUOnboarding
    ```
 
    ```bash
