@@ -7,8 +7,8 @@ blocked or coming up.
 
 It replaces the large per-program Google Sheets NMU used before. It was built
 in autumn 2026 by a University of Washington Informatics capstone team: Pearl
-Tugnayat (project lead), Aniketh Khanna (front end and UX), Josh Lee (data and
-back end) and Owen Perenchio (testing and documentation).
+Tugnayat (project lead), Aniketh Khanna (data and back end), Josh Lee (front
+end and UX) and Owen Perenchio (testing and documentation).
 
 > **Status: academic MVP, ready for NMU to deploy on its own accounts.** All
 > features below are built and covered by automated tests. Some parts have
