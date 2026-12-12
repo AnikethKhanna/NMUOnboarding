@@ -12,6 +12,8 @@ code needs to change.
 [step 3](../README.md#step-3-set-up-airtable). In short:
 `npm run airtable:setup -- --apply` creates every table and field below, and
 `npm run airtable:inspect` checks that the base matches `schema.ts`.
+The student team's finished base is available as a reference:
+[NMU Onboarding Airtable template](https://airtable.com/invite/l?inviteId=invSBg03InR0HBgMt&inviteToken=029a58d99e117a0190cfa22175bdccc016d4cdb760d99b7ccd8083d2e17913e8).
 
 ## How the app fits next to NMU's existing base
 

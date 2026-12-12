@@ -336,6 +336,11 @@ Airtable tables and generate secret keys.
 
 ### Step 3: Set up Airtable
 
+> **Airtable template:** the student team's finished base is the reference for
+> this step: [open the NMU Onboarding Airtable template](https://airtable.com/invite/l?inviteId=invSBg03InR0HBgMt&inviteToken=029a58d99e117a0190cfa22175bdccc016d4cdb760d99b7ccd8083d2e17913e8).
+> It shows every table and field the app expects. Compare your base against it
+> if anything below is unclear.
+
 1. **Create the base.** In Airtable, create a new base from scratch named, for
    example, **NMU Onboarding**.
 2. **Create the Users table.** Rename the first table to **Users**. Rename its
